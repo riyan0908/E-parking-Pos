@@ -3,815 +3,306 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>E-Parkir Enterprise POS</title>
-  <style>
-    :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --border: #cbd5e1;
-      --primary: #0f172a;
-      --accent: #059669;
-      --accent-dark: #047857;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 0 0 40px 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-    }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-    .hidden { display: none !important; }
-
-    header {
-      background: var(--primary);
-      color: #fff;
-      padding: 12px 16px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      box-shadow: 0 2px 8px rgba(0,0,0,.15);
-    }
-    .header-inner {
-      max-width: 760px;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .brand-tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #34d399; font-weight: 700; }
-    .clock { font-size: 13px; color: #e2e8f0; margin-top: 2px; }
-    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .badge {
-      font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(245, 158, 11, .18);
-      color: #fcd34d;
-      border: 1px solid rgba(251, 191, 36, .35);
-    }
-    .btn-test {
-      background: #10b981;
-      color: #052e16;
-      border: 0;
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    main { max-width: 760px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
-
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      box-shadow: 0 1px 3px rgba(0,0,0,.04);
-    }
-    .stat-label { font-size: 11px; color: var(--muted); }
-    .stat-val { font-size: 18px; font-weight: 800; margin-top: 4px; }
-    .stat-val.green { color: #047857; }
-    .stat-val.blue { color: #1d4ed8; font-size: 14px; }
-
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 6px;
-    }
-    .tab-btn {
-      border: 0;
-      border-radius: 8px;
-      padding: 9px 6px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      background: transparent;
-      color: #475569;
-    }
-    .tab-btn.active { background: var(--primary); color: #fff; }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      box-shadow: 0 1px 4px rgba(0,0,0,.05);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .card.highlight { border: 2px solid #10b981; }
-    .card-title { margin: 0; font-size: 16px; font-weight: 800; }
-    .hint { margin: 0; font-size: 12px; color: var(--muted); }
-
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 560px) { .row-2 { grid-template-columns: 1fr; } }
-
-    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
-    input, select {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 14px;
-      background: #fff;
-      color: var(--ink);
-    }
-    input.upper { text-transform: uppercase; font-weight: 700; }
-
-    .btn-primary {
-      width: 100%;
-      padding: 12px;
-      border: 0;
-      border-radius: 12px;
-      background: var(--primary);
-      color: #fff;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-success {
-      width: 100%;
-      padding: 12px;
-      border: 0;
-      border-radius: 12px;
-      background: var(--accent);
-      color: #fff;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-sm {
-      padding: 8px 12px;
-      border: 0;
-      border-radius: 10px;
-      background: var(--primary);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .btn-ghost {
-      padding: 6px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #f8fafc;
-      color: #334155;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .total-box {
-      background: var(--primary);
-      color: #fff;
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .total-val { font-size: 20px; font-weight: 800; color: #34d399; }
-
-    .sub-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 12px;
-    }
-    .check-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
-    .check-label input { width: auto; padding: 0; }
-
-    .item-card {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .pill { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e2e8f0; color: #334155; }
-    .list-stack { display: flex; flex-direction: column; gap: 8px; }
-    .top-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  </style>
+  <title>E-Parkir POS</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="theme-light">
 
-  <header>
-    <div class="header-inner">
+  <header class="topbar">
+    <div class="topbar-inner">
       <div>
-        <div class="brand-tag">E-Parkir Enterprise POS</div>
+        <div id="headerBrandTitle" class="brand">E-PARKIR POS</div>
+        <div id="headerLocationSub" class="muted-xs">Gedung / Area Parkir</div>
         <div id="clockDisplay" class="clock mono">--:--:--</div>
       </div>
-      <div class="header-right">
-        <span id="printerBadge" class="badge">Printer: Siap (USB/BT/RawBT)</span>
-        <button onclick="testPrint()" class="btn-test">Test Cetak</button>
+      <div class="topbar-actions">
+        <span id="printerStatusBadge" class="status-pill">Printer: Siap</span>
+        <button type="button" onclick="testPrint()" class="btn btn-accent btn-sm">Test Cetak</button>
+        <button type="button" onclick="toggleTheme()" class="btn btn-ghost btn-sm" id="themeBtn">Gelap</button>
       </div>
     </div>
   </header>
 
-  <main>
-    <section class="stats">
-      <div class="stat-card">
-        <div class="stat-label">Sedang Parkir</div>
-        <div id="activeCount" class="stat-val">0</div>
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Sedang Parkir</div>
+        <div id="kpiActive" class="kpi-value mono">0</div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">Selesai Hari Ini</div>
-        <div id="doneCount" class="stat-val green">0</div>
+      <div class="kpi-card">
+        <div class="kpi-label">Selesai Shift</div>
+        <div id="kpiDone" class="kpi-value mono success-text">0</div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">Total Pendapatan</div>
-        <div id="totalRevenue" class="stat-val blue mono">Rp 0</div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pendapatan</div>
+        <div id="kpiRevenue" class="kpi-value mono accent-text">Rp 0</div>
       </div>
     </section>
 
-    <div class="tabs">
-      <button id="tabBtn-masuk" onclick="switchTab('masuk')" class="tab-btn active">+ Kendaraan Masuk</button>
-      <button id="tabBtn-keluar" onclick="switchTab('keluar')" class="tab-btn">Keluar / Aktif</button>
-      <button id="tabBtn-manual" onclick="switchTab('manual')" class="tab-btn">Kalkulator Manual</button>
-    </div>
-
-    <!-- PANEL 1: KENDARAAN MASUK -->
-    <section id="panel-masuk" class="card">
-      <h2 class="card-title">Catat Tiket Masuk</h2>
-
-      <div>
-        <label>Nomor Polisi / Plat</label>
-        <input id="inPlate" type="text" placeholder="Contoh: B 1234 XYZ" class="upper mono" />
-      </div>
-
-      <div class="row-2">
-        <div>
-          <label>Jenis Kendaraan</label>
-          <select id="inType">
-            <option value="MOTOR">Motor (Rp 3.000 / jam 1 + Rp 2.000/jam)</option>
-            <option value="MOBIL">Mobil (Rp 6.000 / jam 1 + Rp 4.000/jam)</option>
-            <option value="TRUK">Truk / Box (Rp 10.000 / jam 1 + Rp 6.000/jam)</option>
-          </select>
+    <!-- VIEW 1: MASUK -->
+    <section id="view-masuk" class="view">
+      <div class="card">
+        <div class="card-header">
+          <h2>Tiket Masuk</h2>
+          <span class="sub-tag">Entry</span>
         </div>
-        <div>
-          <label>Mode Jam Masuk</label>
-          <select id="inTimeMode" onchange="toggleInTimeMode()">
-            <option value="auto">Otomatis (Jam Sekarang)</option>
-            <option value="manual">Input Manual</option>
-          </select>
+
+        <div class="field">
+          <label for="inPlate">Nomor Polisi / Plat</label>
+          <input id="inPlate" type="text" placeholder="Contoh: B 1234 XYZ" class="input upper mono" />
         </div>
-      </div>
 
-      <div id="inManualTimeBox" class="hidden">
-        <label>Waktu Masuk Manual</label>
-        <input id="inManualDt" type="datetime-local" class="mono" />
-      </div>
-
-      <div>
-        <label>Catatan (Opsional)</label>
-        <input id="inNote" type="text" placeholder="Contoh: Box Logistik / Helm di jok" />
-      </div>
-
-      <button onclick="createTicket()" class="btn-primary">Simpan Tiket &amp; Cetak Tiket Masuk</button>
-    </section>
-
-    <!-- PANEL 2: DAFTAR AKTIF & PROSES KELUAR -->
-    <section id="panel-keluar" class="hidden list-stack">
-      <div id="checkoutCard" class="card highlight hidden">
-        <div class="top-flex">
-          <div>
-            <div class="hint">Proses Keluar Tiket</div>
-            <div id="coTicketCode" class="mono" style="font-weight:800;font-size:15px;">-</div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="inType">Jenis Kendaraan</label>
+            <select id="inType" class="input"></select>
           </div>
-          <button onclick="closeCheckout()" class="btn-ghost">Tutup</button>
-        </div>
-
-        <div class="row-2">
-          <div>
-            <label>Plat Nomor</label>
-            <input id="coPlate" type="text" class="upper mono" />
-          </div>
-          <div>
-            <label>Jenis Kendaraan</label>
-            <select id="coType" onchange="recalcCheckout()">
-              <option value="MOTOR">Motor</option>
-              <option value="MOBIL">Mobil</option>
-              <option value="TRUK">Truk / Box</option>
+          <div class="field">
+            <label for="inTimeMode">Mode Jam Masuk</label>
+            <select id="inTimeMode" class="input" onchange="toggleEntryTimeInput()">
+              <option value="auto">Otomatis (Saat Ini)</option>
+              <option value="manual">Input Manual</option>
             </select>
           </div>
         </div>
 
-        <div class="row-2">
+        <div id="inManualBox" class="field hidden">
+          <label for="inManualDt">Waktu Masuk Manual</label>
+          <input id="inManualDt" type="datetime-local" class="input mono" />
+        </div>
+
+        <div class="field">
+          <label for="inNote">Catatan (Opsional)</label>
+          <input id="inNote" type="text" placeholder="Contoh: Helm di jok / Box" class="input" />
+        </div>
+
+        <button type="button" onclick="handleTicketIn()" class="btn btn-primary btn-lg">
+          Simpan &amp; Cetak Tiket Masuk
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: KELUAR & AKTIF -->
+    <section id="view-keluar" class="view hidden">
+      <div id="checkoutPanel" class="card card-highlight hidden">
+        <div class="card-header">
           <div>
-            <label>Jam Masuk (Bisa Diedit Manual)</label>
-            <input id="coEntryDt" type="datetime-local" onchange="recalcCheckout()" class="mono" />
+            <div class="muted-xs">Proses Keluar</div>
+            <div id="coCode" class="mono bold-md">-</div>
           </div>
-          <div>
-            <label>Jam Keluar (Bisa Diedit Manual)</label>
-            <input id="coExitDt" type="datetime-local" onchange="recalcCheckout()" class="mono" />
+          <button type="button" onclick="closeCheckout()" class="btn btn-ghost btn-sm">Tutup</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="coPlate">Nomor Polisi</label>
+            <input id="coPlate" type="text" class="input upper mono" />
+          </div>
+          <div class="field">
+            <label for="coType">Jenis Kendaraan</label>
+            <select id="coType" class="input" onchange="recalculateCheckout()"></select>
           </div>
         </div>
 
-        <div class="sub-box">
-          <label class="check-label">
-            <input id="coLostTicket" type="checkbox" onchange="recalcCheckout()" />
-            Tiket Hilang (+Rp 15.000)
+        <div class="grid-2">
+          <div class="field">
+            <label for="coEntryDt">Jam Masuk</label>
+            <input id="coEntryDt" type="datetime-local" class="input mono" onchange="recalculateCheckout()" />
+          </div>
+          <div class="field">
+            <label for="coExitDt">Jam Keluar</label>
+            <input id="coExitDt" type="datetime-local" class="input mono" onchange="recalculateCheckout()" />
+          </div>
+        </div>
+
+        <div class="info-strip">
+          <label class="checkbox-row">
+            <input id="coLost" type="checkbox" onchange="recalculateCheckout()" />
+            <span>Tiket Hilang</span>
           </label>
-          <span id="coDurationText" class="mono" style="font-weight:700;">Durasi: 0j 0m</span>
+          <span id="coDuration" class="mono bold-sm">Durasi: 0j 0m</span>
         </div>
 
-        <div class="total-box">
-          <span style="font-size:12px;color:#cbd5e1;">Total Tagihan Parkir</span>
-          <span id="coTotalText" class="total-val mono">Rp 0</span>
+        <div class="total-banner">
+          <span>Total Tagihan</span>
+          <span id="coTotal" class="mono total-amount">Rp 0</span>
         </div>
 
-        <div class="row-2">
-          <div>
-            <label>Metode Bayar</label>
-            <select id="coPayMethod" onchange="recalcCheckout()">
+        <div class="grid-2">
+          <div class="field">
+            <label for="coPayMethod">Metode Bayar</label>
+            <select id="coPayMethod" class="input" onchange="recalculateCheckout()">
               <option value="TUNAI">Tunai</option>
               <option value="QRIS">QRIS</option>
+              <option value="E-MONEY">E-Money</option>
             </select>
           </div>
-          <div>
-            <label>Uang Diterima (Rp)</label>
-            <input id="coCashReceived" type="number" oninput="recalcCheckout()" class="mono" />
+          <div class="field">
+            <label for="coReceived">Uang Diterima (Rp)</label>
+            <input id="coReceived" type="number" class="input mono" oninput="recalculateCheckout()" />
           </div>
         </div>
 
-        <div class="top-flex" style="font-size:12px;padding:0 4px;">
-          <span style="color:#475569;">Kembalian:</span>
-          <span id="coChangeText" class="mono" style="font-weight:800;font-size:14px;">Rp 0</span>
+        <div class="change-row">
+          <span>Kembalian</span>
+          <span id="coChange" class="mono bold-md">Rp 0</span>
         </div>
 
-        <button onclick="finishCheckout()" class="btn-success">Bayar &amp; Cetak Struk Keluar</button>
+        <button type="button" onclick="handleCheckout()" class="btn btn-accent btn-lg">
+          Bayar &amp; Cetak Struk
+        </button>
       </div>
 
       <div class="card">
-        <div class="top-flex">
-          <h2 class="card-title">Kendaraan Sedang Parkir</h2>
-          <input id="searchActive" type="text" oninput="renderActiveList()" placeholder="Cari plat..." class="upper mono" style="width:130px;padding:7px 10px;font-size:12px;" />
+        <div class="card-header">
+          <h2>Kendaraan Aktif</h2>
+          <input id="searchPlate" type="text" placeholder="Cari plat / tiket..." class="input search-input upper mono" oninput="renderActiveTickets()" />
         </div>
-        <div id="activeList" class="list-stack"></div>
+        <div id="activeTicketList" class="stack-sm"></div>
       </div>
     </section>
 
-    <!-- PANEL 3: KALKULATOR MANUAL -->
-    <section id="panel-manual" class="card hidden">
-      <h2 class="card-title">Input &amp; Cetak Manual (Jam Masuk &amp; Keluar)</h2>
-      <p class="hint">Hitung biaya parkir berdasarkan jam masuk dan jam keluar yang diinput manual, lalu langsung cetak struk.</p>
-
-      <div class="row-2">
-        <div>
-          <label>Plat Nomor</label>
-          <input id="manPlate" type="text" placeholder="D 8820 XY" class="upper mono" />
+    <!-- VIEW 3: REKAP -->
+    <section id="view-rekap" class="view hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Rekap Shift</h2>
+          <div class="row-gap">
+            <button type="button" onclick="exportCsv()" class="btn btn-ghost btn-sm">CSV</button>
+            <button type="button" onclick="exportJsonBackup()" class="btn btn-ghost btn-sm">Backup</button>
+            <button type="button" onclick="resetShiftConfirm()" class="btn btn-danger btn-sm">Tutup Shift</button>
+          </div>
         </div>
-        <div>
-          <label>Jenis Kendaraan</label>
-          <select id="manType" onchange="calcManualPanel()">
-            <option value="MOTOR">Motor</option>
-            <option value="MOBIL">Mobil</option>
-            <option value="TRUK">Truk / Box</option>
-          </select>
+
+        <div id="breakdownList" class="breakdown-grid"></div>
+
+        <div class="card-subheader">Riwayat Transaksi</div>
+        <div id="historyList" class="stack-sm"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: PENGATURAN -->
+    <section id="view-pengaturan" class="view hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Judul &amp; Lokasi Parkir</h2>
+          <span class="sub-tag">Struk</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="cfgAppTitle">Judul Struk / Sistem</label>
+            <input id="cfgAppTitle" type="text" placeholder="E-PARKIR POS" class="input" onchange="saveSettingsFromForm()" />
+          </div>
+          <div class="field">
+            <label for="cfgBuildingName">Nama Gedung / Area</label>
+            <input id="cfgBuildingName" type="text" placeholder="Gedung / Mall / Area" class="input" onchange="saveSettingsFromForm()" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cfgStreetAddress">Alamat Jalan</label>
+          <input id="cfgStreetAddress" type="text" placeholder="Jl. ... No. ..." class="input" onchange="saveSettingsFromForm()" />
+        </div>
+
+        <div class="field">
+          <label for="cfgFooterNote">Catatan Kaki Struk</label>
+          <input id="cfgFooterNote" type="text" placeholder="Simpan tiket saat keluar" class="input" onchange="saveSettingsFromForm()" />
         </div>
       </div>
 
-      <div class="row-2">
-        <div>
-          <label>Jam Masuk Manual</label>
-          <input id="manEntryDt" type="datetime-local" onchange="calcManualPanel()" class="mono" />
+      <div class="card">
+        <div class="card-header">
+          <h2>Printer &amp; Aturan Tarif</h2>
+          <span class="sub-tag">ESC/POS</span>
         </div>
-        <div>
-          <label>Jam Keluar Manual</label>
-          <input id="manExitDt" type="datetime-local" onchange="calcManualPanel()" class="mono" />
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="cfgPrinterMode">Jalur Cetak</label>
+            <select id="cfgPrinterMode" class="input" onchange="saveSettingsFromForm()">
+              <option value="AUTO">Otomatis (USB/BT/RawBT)</option>
+              <option value="USB">USB OTG</option>
+              <option value="BT">Bluetooth</option>
+              <option value="RAWBT">RawBT</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cfgPaperWidth">Ukuran Kertas</label>
+            <select id="cfgPaperWidth" class="input" onchange="saveSettingsFromForm()">
+              <option value="58">58 mm</option>
+              <option value="80">80 mm</option>
+            </select>
+          </div>
         </div>
-      </div>
 
-      <div class="sub-box">
-        <label class="check-label">
-          <input id="manLost" type="checkbox" onchange="calcManualPanel()" />
-          Denda Tiket Hilang (+Rp 15.000)
-        </label>
-        <span id="manDuration" class="mono" style="font-weight:700;">Durasi: 0j 0m</span>
-      </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="cfgBtFilter">Filter Nama Bluetooth</label>
+            <input id="cfgBtFilter" type="text" placeholder="Opsional" class="input" onchange="saveSettingsFromForm()" />
+          </div>
+          <div class="field">
+            <label for="cfgGraceMinutes">Masa Tenggang (Menit)</label>
+            <input id="cfgGraceMinutes" type="number" min="0" class="input mono" onchange="saveSettingsFromForm()" />
+          </div>
+        </div>
 
-      <div class="total-box">
-        <span style="font-size:12px;color:#cbd5e1;">Estimasi Biaya</span>
-        <span id="manFeeText" class="total-val mono">Rp 0</span>
-      </div>
+        <div class="info-strip">
+          <label class="checkbox-row">
+            <input id="cfgAutoCut" type="checkbox" onchange="saveSettingsFromForm()" />
+            <span>Auto-Cut Kertas</span>
+          </label>
+          <button type="button" onclick="openPreviewModal()" class="btn btn-ghost btn-sm">Preview Struk</button>
+        </div>
 
-      <button onclick="printManualReceipt()" class="btn-success">Catat &amp; Cetak Struk Manual</button>
+        <div class="field">
+          <label for="cfgLostFee">Denda Tiket Hilang (Rp)</label>
+          <input id="cfgLostFee" type="number" class="input mono" onchange="saveSettingsFromForm()" />
+        </div>
+
+        <div id="tariffEditor" class="stack-sm"></div>
+
+        <div class="field">
+          <label for="cfgMembers">Plat Member (Pisahkan koma)</label>
+          <textarea id="cfgMembers" rows="2" placeholder="B 1111 AAA, B 2222 BBB" class="input upper mono" onchange="saveSettingsFromForm()"></textarea>
+        </div>
+
+        <button type="button" onclick="saveSettingsFromForm(true)" class="btn btn-primary">
+          Simpan Pengaturan
+        </button>
+      </div>
     </section>
   </main>
 
-  <script>
-    const STORAGE_KEY = "eparkir_enterprise_v1";
-    const TARIFF = {
-      MOTOR: { first: 3000, next: 2000, maxDaily: 15000, label: "Motor" },
-      MOBIL: { first: 6000, next: 4000, maxDaily: 35000, label: "Mobil" },
-      TRUK:  { first: 10000, next: 6000, maxDaily: 60000, label: "Truk/Box" }
-    };
-    const LOST_FEE = 15000;
+  <nav class="bottom-nav">
+    <button type="button" id="nav-masuk" class="nav-item active" onclick="switchView('masuk')">
+      <span>Masuk</span>
+    </button>
+    <button type="button" id="nav-keluar" class="nav-item" onclick="switchView('keluar')">
+      <span>Keluar</span>
+    </button>
+    <button type="button" id="nav-rekap" class="nav-item" onclick="switchView('rekap')">
+      <span>Rekap</span>
+    </button>
+    <button type="button" id="nav-pengaturan" class="nav-item" onclick="switchView('pengaturan')">
+      <span>Setting</span>
+    </button>
+  </nav>
 
-    let state = loadState();
-    let activeCheckoutId = null;
+  <div id="previewModal" class="modal hidden" onclick="closePreviewModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="card-header">
+        <h3>Preview Struk</h3>
+        <button type="button" onclick="closePreviewModal()" class="btn btn-ghost btn-sm">Tutup</button>
+      </div>
+      <pre id="previewText" class="receipt-preview mono"></pre>
+      <button type="button" onclick="sendCurrentPreviewToPrinter()" class="btn btn-accent">
+        Cetak Sekarang
+      </button>
+    </div>
+  </div>
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (_) {}
-      return { active: [], completed: [], seq: 1 };
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderSummary();
-      renderActiveList();
-    }
-
-    function formatRupiah(n) {
-      return "Rp " + Number(n || 0).toLocaleString("id-ID");
-    }
-
-    function toInputDatetime(ms) {
-      const d = new Date(ms);
-      const pad = (x) => String(x).padStart(2, "0");
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
-
-    function fromInputDatetime(val) {
-      if (!val) return Date.now();
-      const t = new Date(val).getTime();
-      return Number.isNaN(t) ? Date.now() : t;
-    }
-
-    function formatShortDate(ms) {
-      const d = new Date(ms);
-      const pad = (x) => String(x).padStart(2, "0");
-      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${String(d.getFullYear()).slice(-2)} ${pad(d.getHours())}.${pad(d.getMinutes())}`;
-    }
-
-    function calculateParking(type, entryMs, exitMs, isLost = false) {
-      const diffMs = Math.max(0, exitMs - entryMs);
-      const totalMinutes = Math.floor(diffMs / 60000);
-      const hours = Math.floor(totalMinutes / 60);
-      const mins = totalMinutes % 60;
-
-      const billedHours = Math.max(1, Math.ceil(diffMs / 3600000));
-      const cfg = TARIFF[type] || TARIFF.MOTOR;
-
-      let parkingFee = cfg.first;
-      if (billedHours > 1) {
-        parkingFee += (billedHours - 1) * cfg.next;
-      }
-      if (parkingFee > cfg.maxDaily) {
-        parkingFee = cfg.maxDaily;
-      }
-
-      const lostFee = isLost ? LOST_FEE : 0;
-      const total = parkingFee + lostFee;
-
-      return { hours, mins, billedHours, parkingFee, lostFee, total };
-    }
-
-    function switchTab(tab) {
-      ["masuk", "keluar", "manual"].forEach((t) => {
-        document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tab);
-        document.getElementById(`tabBtn-${t}`).classList.toggle("active", t === tab);
-      });
-
-      if (tab === "keluar") renderActiveList();
-      if (tab === "manual") {
-        const now = Date.now();
-        const entryEl = document.getElementById("manEntryDt");
-        const exitEl = document.getElementById("manExitDt");
-        if (!entryEl.value) entryEl.value = toInputDatetime(now - 3600000);
-        if (!exitEl.value) exitEl.value = toInputDatetime(now);
-        calcManualPanel();
-      }
-    }
-
-    function toggleInTimeMode() {
-      const mode = document.getElementById("inTimeMode").value;
-      const box = document.getElementById("inManualTimeBox");
-      const dt = document.getElementById("inManualDt");
-      box.classList.toggle("hidden", mode !== "manual");
-      if (mode === "manual" && !dt.value) {
-        dt.value = toInputDatetime(Date.now());
-      }
-    }
-
-    function createTicket() {
-      const plate = document.getElementById("inPlate").value.trim().toUpperCase();
-      if (!plate) {
-        alert("Masukkan nomor polisi kendaraan terlebih dahulu.");
-        return;
-      }
-      const type = document.getElementById("inType").value;
-      const mode = document.getElementById("inTimeMode").value;
-      const note = document.getElementById("inNote").value.trim();
-      const entryMs = mode === "manual"
-        ? fromInputDatetime(document.getElementById("inManualDt").value)
-        : Date.now();
-
-      const code = `PRK-${String(state.seq++).padStart(6, "0")}`;
-      const ticket = {
-        id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6),
-        code,
-        plate,
-        type,
-        note,
-        entryMs
-      };
-
-      state.active.unshift(ticket);
-      saveState();
-
-      document.getElementById("inPlate").value = "";
-      document.getElementById("inNote").value = "";
-
-      const receiptLines = [
-        "E-PARKIR ENTERPRISE",
-        "TIKET MASUK KENDARAAN",
-        "--------------------------------",
-        `Tiket : ${ticket.code}`,
-        `Plat  : ${ticket.plate}`,
-        `Jenis : ${TARIFF[ticket.type].label}`,
-        `Masuk : ${formatShortDate(ticket.entryMs)}`,
-        ticket.note ? `Cat.  : ${ticket.note}` : "",
-        "--------------------------------",
-        "Simpan tiket ini saat keluar.",
-        "Kehilangan tiket kena denda."
-      ].filter(Boolean).join("\n");
-
-      sendToNativePrinter(receiptLines);
-      switchTab("keluar");
-    }
-
-    function renderSummary() {
-      document.getElementById("activeCount").textContent = state.active.length;
-      document.getElementById("doneCount").textContent = state.completed.length;
-      const revenue = state.completed.reduce((acc, item) => acc + (item.total || 0), 0);
-      document.getElementById("totalRevenue").textContent = formatRupiah(revenue);
-    }
-
-    function renderActiveList() {
-      const q = (document.getElementById("searchActive")?.value || "").trim().toUpperCase();
-      const container = document.getElementById("activeList");
-      const now = Date.now();
-
-      const filtered = state.active.filter((item) =>
-        !q || item.plate.includes(q) || item.code.toUpperCase().includes(q)
-      );
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="hint" style="text-align:center;padding:18px 0;">Tidak ada kendaraan aktif.</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map((item) => {
-        const calc = calculateParking(item.type, item.entryMs, now, false);
-        return `
-          <div class="item-card">
-            <div>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span class="mono" style="font-weight:800;font-size:14px;">${item.plate}</span>
-                <span class="pill">${TARIFF[item.type].label}</span>
-              </div>
-              <div class="hint mono" style="margin-top:3px;">${item.code} • Masuk ${formatShortDate(item.entryMs)}</div>
-              ${item.note ? `<div style="font-size:11px;color:#b45309;margin-top:3px;">Catatan: ${item.note}</div>` : ""}
-              <div class="mono" style="font-size:12px;font-weight:700;color:#047857;margin-top:4px;">
-                Durasi ${calc.hours}j ${calc.mins}m • ${formatRupiah(calc.total)}
-              </div>
-            </div>
-            <button onclick="openCheckout('${item.id}')" class="btn-sm">Proses Keluar →</button>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function openCheckout(id) {
-      const item = state.active.find((x) => x.id === id);
-      if (!item) return;
-      activeCheckoutId = id;
-
-      document.getElementById("checkoutCard").classList.remove("hidden");
-      document.getElementById("coTicketCode").textContent = item.code;
-      document.getElementById("coPlate").value = item.plate;
-      document.getElementById("coType").value = item.type;
-      document.getElementById("coEntryDt").value = toInputDatetime(item.entryMs);
-      document.getElementById("coExitDt").value = toInputDatetime(Date.now());
-      document.getElementById("coLostTicket").checked = false;
-      document.getElementById("coPayMethod").value = "TUNAI";
-      document.getElementById("coCashReceived").value = "";
-
-      recalcCheckout();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function closeCheckout() {
-      activeCheckoutId = null;
-      document.getElementById("checkoutCard").classList.add("hidden");
-    }
-
-    function recalcCheckout() {
-      const type = document.getElementById("coType").value;
-      const entryMs = fromInputDatetime(document.getElementById("coEntryDt").value);
-      const exitMs = fromInputDatetime(document.getElementById("coExitDt").value);
-      const isLost = document.getElementById("coLostTicket").checked;
-      const payMethod = document.getElementById("coPayMethod").value;
-
-      const calc = calculateParking(type, entryMs, exitMs, isLost);
-      document.getElementById("coDurationText").textContent = `Durasi: ${calc.hours}j ${calc.mins}m`;
-      document.getElementById("coTotalText").textContent = formatRupiah(calc.total);
-
-      const cashInput = document.getElementById("coCashReceived");
-      if (payMethod === "QRIS") {
-        cashInput.value = calc.total;
-        cashInput.disabled = true;
-      } else {
-        cashInput.disabled = false;
-      }
-
-      const received = Number(cashInput.value || 0);
-      const change = Math.max(0, received - calc.total);
-      document.getElementById("coChangeText").textContent = formatRupiah(change);
-      return { ...calc, entryMs, exitMs, isLost, payMethod, received, change };
-    }
-
-    function finishCheckout() {
-      if (!activeCheckoutId) return;
-      const info = recalcCheckout();
-      const plate = document.getElementById("coPlate").value.trim().toUpperCase();
-      const type = document.getElementById("coType").value;
-      const idx = state.active.findIndex((x) => x.id === activeCheckoutId);
-      const orig = idx >= 0 ? state.active[idx] : { code: "PRK-MAN", plate, type };
-
-      if (info.payMethod === "TUNAI" && info.received > 0 && info.received < info.total) {
-        alert("Uang diterima kurang dari total tagihan.");
-        return;
-      }
-
-      const completedItem = {
-        code: orig.code,
-        plate: plate || orig.plate,
-        type,
-        entryMs: info.entryMs,
-        exitMs: info.exitMs,
-        isLost: info.isLost,
-        total: info.total,
-        payMethod: info.payMethod,
-        received: info.received || info.total,
-        change: info.change,
-        paidAt: Date.now()
-      };
-
-      if (idx >= 0) {
-        state.active.splice(idx, 1);
-      }
-      state.completed.unshift(completedItem);
-      saveState();
-      closeCheckout();
-
-      const receipt = buildExitReceipt(completedItem, info);
-      sendToNativePrinter(receipt);
-    }
-
-    function calcManualPanel() {
-      const type = document.getElementById("manType").value;
-      const entryMs = fromInputDatetime(document.getElementById("manEntryDt").value);
-      const exitMs = fromInputDatetime(document.getElementById("manExitDt").value);
-      const isLost = document.getElementById("manLost").checked;
-
-      const calc = calculateParking(type, entryMs, exitMs, isLost);
-      document.getElementById("manDuration").textContent = `Durasi: ${calc.hours}j ${calc.mins}m`;
-      document.getElementById("manFeeText").textContent = formatRupiah(calc.total);
-      return { ...calc, entryMs, exitMs, isLost };
-    }
-
-    function printManualReceipt() {
-      const plate = (document.getElementById("manPlate").value || "MANUAL").trim().toUpperCase();
-      const type = document.getElementById("manType").value;
-      const info = calcManualPanel();
-
-      const record = {
-        code: `MAN-${String(state.seq++).padStart(5, "0")}`,
-        plate,
-        type,
-        entryMs: info.entryMs,
-        exitMs: info.exitMs,
-        isLost: info.isLost,
-        total: info.total,
-        payMethod: "TUNAI",
-        received: info.total,
-        change: 0,
-        paidAt: Date.now()
-      };
-
-      state.completed.unshift(record);
-      saveState();
-
-      const receipt = buildExitReceipt(record, info);
-      sendToNativePrinter(receipt);
-    }
-
-    function buildExitReceipt(item, calc) {
-      return [
-        "E-PARKIR ENTERPRISE",
-        "STRUK PEMBAYARAN PARKIR",
-        "--------------------------------",
-        `No.   : ${item.code}`,
-        `Plat  : ${item.plate}`,
-        `Jenis : ${TARIFF[item.type].label}`,
-        `Masuk : ${formatShortDate(item.entryMs)}`,
-        `Keluar: ${formatShortDate(item.exitMs)}`,
-        `Durasi: ${calc.hours}j ${calc.mins}m`,
-        item.isLost ? `Denda : ${formatRupiah(calc.lostFee)}` : "",
-        "--------------------------------",
-        `TOTAL : ${formatRupiah(item.total)}`,
-        `Bayar : ${item.payMethod} (${formatRupiah(item.received)})`,
-        `Kembali: ${formatRupiah(item.change)}`,
-        "--------------------------------",
-        "Terima kasih atas kunjungan Anda."
-      ].filter(Boolean).join("\n");
-    }
-
-    function buildEscPosBytes(text) {
-      const encoder = new TextEncoder();
-      const initCmd = [0x1B, 0x40];
-      const bodyBytes = Array.from(encoder.encode(text + "\n\n\n"));
-      const cutCmd = [0x1D, 0x56, 0x42, 0x00];
-      return new Uint8Array([...initCmd, ...bodyBytes, ...cutCmd]);
-    }
-
-    function uint8ToBase64(u8) {
-      let bin = "";
-      for (let i = 0; i < u8.length; i++) {
-        bin += String.fromCharCode(u8[i]);
-      }
-      return btoa(bin);
-    }
-
-    function sendToNativePrinter(plainText) {
-      const escBytes = buildEscPosBytes(plainText);
-      const b64 = uint8ToBase64(escBytes);
-
-      if (window.AndroidPrinter) {
-        try {
-          if (window.AndroidPrinter.printUsbBase64(b64)) return;
-          if (window.AndroidPrinter.printBluetoothBase64("", b64)) return;
-          if (window.AndroidPrinter.printRawBtText(plainText)) return;
-        } catch (err) {
-          console.error(err);
-        }
-      }
-
-      const win = window.open("", "_blank", "width=320,height=480");
-      if (win) {
-        win.document.write(`<pre style="font-family:monospace;font-size:13px;white-space:pre-wrap;">${plainText}</pre><script>window.print();<\/script>`);
-        win.document.close();
-      } else {
-        alert("Struk siap dicetak:\n\n" + plainText);
-      }
-    }
-
-    function testPrint() {
-      const sample = [
-        "E-PARKIR ENTERPRISE POS",
-        "TEST PRINT THERMAL",
-        "--------------------------------",
-        `Waktu : ${formatShortDate(Date.now())}`,
-        "Status: USB OTG / BT / RawBT OK",
-        "--------------------------------"
-      ].join("\n");
-      sendToNativePrinter(sample);
-    }
-
-    setInterval(() => {
-      document.getElementById("clockDisplay").textContent = new Date().toLocaleString("id-ID");
-    }, 1000);
-
-    renderSummary();
-    renderActiveList();
-  </script>
+  <script src="printer.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
