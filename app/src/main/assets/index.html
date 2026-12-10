@@ -4,84 +4,276 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>E-Parkir Enterprise POS</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; }
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #0f172a;
+      --accent: #059669;
+      --accent-dark: #047857;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0 0 40px 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .hidden { display: none !important; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    .header-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand-tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #34d399; font-weight: 700; }
+    .clock { font-size: 13px; color: #e2e8f0; margin-top: 2px; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, .18);
+      color: #fcd34d;
+      border: 1px solid rgba(251, 191, 36, .35);
+    }
+    .btn-test {
+      background: #10b981;
+      color: #052e16;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    main { max-width: 760px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .stat-label { font-size: 11px; color: var(--muted); }
+    .stat-val { font-size: 18px; font-weight: 800; margin-top: 4px; }
+    .stat-val.green { color: #047857; }
+    .stat-val.blue { color: #1d4ed8; font-size: 14px; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+    }
+    .tab-btn {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      color: #475569;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.05);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card.highlight { border: 2px solid #10b981; }
+    .card-title { margin: 0; font-size: 16px; font-weight: 800; }
+    .hint { margin: 0; font-size: 12px; color: var(--muted); }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .row-2 { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--ink);
+    }
+    input.upper { text-transform: uppercase; font-weight: 700; }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-success {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-sm {
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-ghost {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .total-box {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .total-val { font-size: 20px; font-weight: 800; color: #34d399; }
+
+    .sub-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .check-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+    .check-label input { width: auto; padding: 0; }
+
+    .item-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pill { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e2e8f0; color: #334155; }
+    .list-stack { display: flex; flex-direction: column; gap: 8px; }
+    .top-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen pb-24">
+<body>
 
-  <!-- Header & Printer Bar -->
-  <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-20 shadow">
-    <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
+  <header>
+    <div class="header-inner">
       <div>
-        <div class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">E-Parkir Enterprise POS</div>
-        <div id="clockDisplay" class="text-sm font-medium text-slate-200 mono">--:--:--</div>
+        <div class="brand-tag">E-Parkir Enterprise POS</div>
+        <div id="clockDisplay" class="clock mono">--:--:--</div>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="printerBadge" class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
-          Printer: Siap (USB/BT/RawBT)
-        </span>
-        <button onclick="testPrint()" class="text-xs bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold px-3 py-1.5 rounded-lg">
-          Test Cetak
-        </button>
+      <div class="header-right">
+        <span id="printerBadge" class="badge">Printer: Siap (USB/BT/RawBT)</span>
+        <button onclick="testPrint()" class="btn-test">Test Cetak</button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-3xl mx-auto p-4 space-y-4">
-
-    <!-- Ringkasan Pendapatan -->
-    <section class="grid grid-cols-3 gap-2.5">
-      <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-200">
-        <div class="text-[11px] text-slate-500">Sedang Parkir</div>
-        <div id="activeCount" class="text-xl font-bold text-slate-900 mt-0.5">0</div>
+  <main>
+    <section class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Sedang Parkir</div>
+        <div id="activeCount" class="stat-val">0</div>
       </div>
-      <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-200">
-        <div class="text-[11px] text-slate-500">Selesai Hari Ini</div>
-        <div id="doneCount" class="text-xl font-bold text-emerald-700 mt-0.5">0</div>
+      <div class="stat-card">
+        <div class="stat-label">Selesai Hari Ini</div>
+        <div id="doneCount" class="stat-val green">0</div>
       </div>
-      <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-200">
-        <div class="text-[11px] text-slate-500">Total Pendapatan</div>
-        <div id="totalRevenue" class="text-base font-bold text-blue-700 mt-1 mono">Rp 0</div>
+      <div class="stat-card">
+        <div class="stat-label">Total Pendapatan</div>
+        <div id="totalRevenue" class="stat-val blue mono">Rp 0</div>
       </div>
     </section>
 
-    <!-- Tab Navigasi -->
-    <div class="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-xl shadow-sm border border-slate-200">
-      <button id="tabBtn-masuk" onclick="switchTab('masuk')" class="py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white">
-        + Kendaraan Masuk
-      </button>
-      <button id="tabBtn-keluar" onclick="switchTab('keluar')" class="py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
-        Keluar / Aktif
-      </button>
-      <button id="tabBtn-manual" onclick="switchTab('manual')" class="py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
-        Kalkulator Manual
-      </button>
+    <div class="tabs">
+      <button id="tabBtn-masuk" onclick="switchTab('masuk')" class="tab-btn active">+ Kendaraan Masuk</button>
+      <button id="tabBtn-keluar" onclick="switchTab('keluar')" class="tab-btn">Keluar / Aktif</button>
+      <button id="tabBtn-manual" onclick="switchTab('manual')" class="tab-btn">Kalkulator Manual</button>
     </div>
 
     <!-- PANEL 1: KENDARAAN MASUK -->
-    <section id="panel-masuk" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-      <h2 class="font-bold text-base">Catat Tiket Masuk</h2>
+    <section id="panel-masuk" class="card">
+      <h2 class="card-title">Catat Tiket Masuk</h2>
 
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Polisi / Plat</label>
-        <input id="inPlate" type="text" placeholder="Contoh: B 1234 XYZ" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 uppercase mono font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+        <label>Nomor Polisi / Plat</label>
+        <input id="inPlate" type="text" placeholder="Contoh: B 1234 XYZ" class="upper mono" />
       </div>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="row-2">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Kendaraan</label>
-          <select id="inType" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium">
-            <option value="MOTOR">Motor (Rp 3.000 / jam pertama + Rp 2.000/jam)</option>
-            <option value="MOBIL">Mobil (Rp 6.000 / jam pertama + Rp 4.000/jam)</option>
-            <option value="TRUK">Truk / Box (Rp 10.000 / jam pertama + Rp 6.000/jam)</option>
+          <label>Jenis Kendaraan</label>
+          <select id="inType">
+            <option value="MOTOR">Motor (Rp 3.000 / jam 1 + Rp 2.000/jam)</option>
+            <option value="MOBIL">Mobil (Rp 6.000 / jam 1 + Rp 4.000/jam)</option>
+            <option value="TRUK">Truk / Box (Rp 10.000 / jam 1 + Rp 6.000/jam)</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Mode Jam Masuk</label>
-          <select id="inTimeMode" onchange="toggleInTimeMode()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium">
+          <label>Mode Jam Masuk</label>
+          <select id="inTimeMode" onchange="toggleInTimeMode()">
             <option value="auto">Otomatis (Jam Sekarang)</option>
             <option value="manual">Input Manual</option>
           </select>
@@ -89,40 +281,37 @@
       </div>
 
       <div id="inManualTimeBox" class="hidden">
-        <label class="block text-xs font-medium text-slate-600 mb-1">Waktu Masuk Manual</label>
-        <input id="inManualDt" type="datetime-local" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm mono" />
+        <label>Waktu Masuk Manual</label>
+        <input id="inManualDt" type="datetime-local" class="mono" />
       </div>
 
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Catatan (Opsional)</label>
-        <input id="inNote" type="text" placeholder="Contoh: Box Logistik / Helm di jok" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        <label>Catatan (Opsional)</label>
+        <input id="inNote" type="text" placeholder="Contoh: Box Logistik / Helm di jok" />
       </div>
 
-      <button onclick="createTicket()" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm">
-        Simpan Tiket &amp; Cetak Tiket Masuk
-      </button>
+      <button onclick="createTicket()" class="btn-primary">Simpan Tiket &amp; Cetak Tiket Masuk</button>
     </section>
 
     <!-- PANEL 2: DAFTAR AKTIF & PROSES KELUAR -->
-    <section id="panel-keluar" class="hidden space-y-3">
-      <!-- Form Pembayaran Keluar -->
-      <div id="checkoutCard" class="hidden bg-white rounded-2xl p-4 shadow-sm border-2 border-emerald-500 space-y-3">
-        <div class="flex items-center justify-between">
+    <section id="panel-keluar" class="hidden list-stack">
+      <div id="checkoutCard" class="card highlight hidden">
+        <div class="top-flex">
           <div>
-            <div class="text-xs text-slate-500">Proses Keluar Tiket</div>
-            <div id="coTicketCode" class="font-bold text-base mono text-slate-900">-</div>
+            <div class="hint">Proses Keluar Tiket</div>
+            <div id="coTicketCode" class="mono" style="font-weight:800;font-size:15px;">-</div>
           </div>
-          <button onclick="closeCheckout()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">Tutup</button>
+          <button onclick="closeCheckout()" class="btn-ghost">Tutup</button>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="row-2">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Plat Nomor</label>
-            <input id="coPlate" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 uppercase mono font-semibold text-sm" />
+            <label>Plat Nomor</label>
+            <input id="coPlate" type="text" class="upper mono" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Kendaraan</label>
-            <select id="coType" onchange="recalcCheckout()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium">
+            <label>Jenis Kendaraan</label>
+            <select id="coType" onchange="recalcCheckout()">
               <option value="MOTOR">Motor</option>
               <option value="MOBIL">Mobil</option>
               <option value="TRUK">Truk / Box</option>
@@ -130,77 +319,74 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="row-2">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Jam Masuk (Bisa Diedit Manual)</label>
-            <input id="coEntryDt" type="datetime-local" onchange="recalcCheckout()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm mono" />
+            <label>Jam Masuk (Bisa Diedit Manual)</label>
+            <input id="coEntryDt" type="datetime-local" onchange="recalcCheckout()" class="mono" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Jam Keluar (Bisa Diedit Manual)</label>
-            <input id="coExitDt" type="datetime-local" onchange="recalcCheckout()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm mono" />
+            <label>Jam Keluar (Bisa Diedit Manual)</label>
+            <input id="coExitDt" type="datetime-local" onchange="recalcCheckout()" class="mono" />
           </div>
         </div>
 
-        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
-          <label class="flex items-center gap-2 text-xs font-medium text-slate-700">
-            <input id="coLostTicket" type="checkbox" onchange="recalcCheckout()" class="rounded" />
+        <div class="sub-box">
+          <label class="check-label">
+            <input id="coLostTicket" type="checkbox" onchange="recalcCheckout()" />
             Tiket Hilang (+Rp 15.000)
           </label>
-          <div id="coDurationText" class="text-xs font-semibold text-slate-700 mono">Durasi: 0j 0m</div>
+          <span id="coDurationText" class="mono" style="font-weight:700;">Durasi: 0j 0m</span>
         </div>
 
-        <div class="bg-slate-900 text-white rounded-xl p-3.5 flex items-center justify-between">
-          <span class="text-xs text-slate-300">Total Tagihan Parkir</span>
-          <span id="coTotalText" class="text-xl font-bold text-emerald-400 mono">Rp 0</span>
+        <div class="total-box">
+          <span style="font-size:12px;color:#cbd5e1;">Total Tagihan Parkir</span>
+          <span id="coTotalText" class="total-val mono">Rp 0</span>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="row-2">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Metode Bayar</label>
-            <select id="coPayMethod" onchange="recalcCheckout()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm">
+            <label>Metode Bayar</label>
+            <select id="coPayMethod" onchange="recalcCheckout()">
               <option value="TUNAI">Tunai</option>
               <option value="QRIS">QRIS</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Uang Diterima (Rp)</label>
-            <input id="coCashReceived" type="number" oninput="recalcCheckout()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm mono" />
+            <label>Uang Diterima (Rp)</label>
+            <input id="coCashReceived" type="number" oninput="recalcCheckout()" class="mono" />
           </div>
         </div>
 
-        <div class="flex items-center justify-between text-xs px-1">
-          <span class="text-slate-600">Kembalian:</span>
-          <span id="coChangeText" class="font-bold text-slate-900 mono text-sm">Rp 0</span>
+        <div class="top-flex" style="font-size:12px;padding:0 4px;">
+          <span style="color:#475569;">Kembalian:</span>
+          <span id="coChangeText" class="mono" style="font-weight:800;font-size:14px;">Rp 0</span>
         </div>
 
-        <button onclick="finishCheckout()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
-          Bayar &amp; Cetak Struk Keluar
-        </button>
+        <button onclick="finishCheckout()" class="btn-success">Bayar &amp; Cetak Struk Keluar</button>
       </div>
 
-      <!-- Pencarian & Daftar Kendaraan Aktif -->
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="font-bold text-base">Kendaraan Sedang Parkir</h2>
-          <input id="searchActive" type="text" oninput="renderActiveList()" placeholder="Cari plat..." class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs mono w-36" />
+      <div class="card">
+        <div class="top-flex">
+          <h2 class="card-title">Kendaraan Sedang Parkir</h2>
+          <input id="searchActive" type="text" oninput="renderActiveList()" placeholder="Cari plat..." class="upper mono" style="width:130px;padding:7px 10px;font-size:12px;" />
         </div>
-        <div id="activeList" class="space-y-2.5"></div>
+        <div id="activeList" class="list-stack"></div>
       </div>
     </section>
 
-    <!-- PANEL 3: KALKULATOR & CETAK MANUAL (TANPA TIKET AKTIF) -->
-    <section id="panel-manual" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-      <h2 class="font-bold text-base">Input &amp; Cetak Manual (Jam Masuk &amp; Keluar)</h2>
-      <p class="text-xs text-slate-500">Hitung biaya parkir berdasarkan jam masuk dan jam keluar yang diinput manual, lalu langsung cetak struk.</p>
+    <!-- PANEL 3: KALKULATOR MANUAL -->
+    <section id="panel-manual" class="card hidden">
+      <h2 class="card-title">Input &amp; Cetak Manual (Jam Masuk &amp; Keluar)</h2>
+      <p class="hint">Hitung biaya parkir berdasarkan jam masuk dan jam keluar yang diinput manual, lalu langsung cetak struk.</p>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="row-2">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Plat Nomor</label>
-          <input id="manPlate" type="text" placeholder="D 8820 XY" class="w-full px-3 py-2 rounded-xl border border-slate-300 uppercase mono font-semibold text-sm" />
+          <label>Plat Nomor</label>
+          <input id="manPlate" type="text" placeholder="D 8820 XY" class="upper mono" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Kendaraan</label>
-          <select id="manType" onchange="calcManualPanel()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium">
+          <label>Jenis Kendaraan</label>
+          <select id="manType" onchange="calcManualPanel()">
             <option value="MOTOR">Motor</option>
             <option value="MOBIL">Mobil</option>
             <option value="TRUK">Truk / Box</option>
@@ -208,35 +394,32 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="row-2">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Jam Masuk Manual</label>
-          <input id="manEntryDt" type="datetime-local" onchange="calcManualPanel()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm mono" />
+          <label>Jam Masuk Manual</label>
+          <input id="manEntryDt" type="datetime-local" onchange="calcManualPanel()" class="mono" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Jam Keluar Manual</label>
-          <input id="manExitDt" type="datetime-local" onchange="calcManualPanel()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm mono" />
+          <label>Jam Keluar Manual</label>
+          <input id="manExitDt" type="datetime-local" onchange="calcManualPanel()" class="mono" />
         </div>
       </div>
 
-      <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
-        <label class="flex items-center gap-2 text-xs font-medium text-slate-700">
-          <input id="manLost" type="checkbox" onchange="calcManualPanel()" class="rounded" />
+      <div class="sub-box">
+        <label class="check-label">
+          <input id="manLost" type="checkbox" onchange="calcManualPanel()" />
           Denda Tiket Hilang (+Rp 15.000)
         </label>
-        <span id="manDuration" class="text-xs font-semibold text-slate-700 mono">Durasi: 0j 0m</span>
+        <span id="manDuration" class="mono" style="font-weight:700;">Durasi: 0j 0m</span>
       </div>
 
-      <div class="bg-slate-900 text-white rounded-xl p-3.5 flex items-center justify-between">
-        <span class="text-xs text-slate-300">Estimasi Biaya</span>
-        <span id="manFeeText" class="text-xl font-bold text-emerald-400 mono">Rp 0</span>
+      <div class="total-box">
+        <span style="font-size:12px;color:#cbd5e1;">Estimasi Biaya</span>
+        <span id="manFeeText" class="total-val mono">Rp 0</span>
       </div>
 
-      <button onclick="printManualReceipt()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
-        Catat &amp; Cetak Struk Manual
-      </button>
+      <button onclick="printManualReceipt()" class="btn-success">Catat &amp; Cetak Struk Manual</button>
     </section>
-
   </main>
 
   <script>
@@ -313,12 +496,7 @@
     function switchTab(tab) {
       ["masuk", "keluar", "manual"].forEach((t) => {
         document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tab);
-        const btn = document.getElementById(`tabBtn-${t}`);
-        if (t === tab) {
-          btn.className = "py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white";
-        } else {
-          btn.className = "py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100";
-        }
+        document.getElementById(`tabBtn-${t}`).classList.toggle("active", t === tab);
       });
 
       if (tab === "keluar") renderActiveList();
@@ -406,28 +584,26 @@
       );
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Tidak ada kendaraan aktif.</div>`;
+        container.innerHTML = `<div class="hint" style="text-align:center;padding:18px 0;">Tidak ada kendaraan aktif.</div>`;
         return;
       }
 
       container.innerHTML = filtered.map((item) => {
         const calc = calculateParking(item.type, item.entryMs, now, false);
         return `
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+          <div class="item-card">
             <div>
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-sm mono text-slate-900">${item.plate}</span>
-                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-700">${TARIFF[item.type].label}</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="mono" style="font-weight:800;font-size:14px;">${item.plate}</span>
+                <span class="pill">${TARIFF[item.type].label}</span>
               </div>
-              <div class="text-[11px] text-slate-500 mono mt-0.5">${item.code} • Masuk ${formatShortDate(item.entryMs)}</div>
-              ${item.note ? `<div class="text-[11px] text-amber-700 mt-0.5">Catatan: ${item.note}</div>` : ""}
-              <div class="text-xs font-semibold text-emerald-700 mono mt-1">
+              <div class="hint mono" style="margin-top:3px;">${item.code} • Masuk ${formatShortDate(item.entryMs)}</div>
+              ${item.note ? `<div style="font-size:11px;color:#b45309;margin-top:3px;">Catatan: ${item.note}</div>` : ""}
+              <div class="mono" style="font-size:12px;font-weight:700;color:#047857;margin-top:4px;">
                 Durasi ${calc.hours}j ${calc.mins}m • ${formatRupiah(calc.total)}
               </div>
             </div>
-            <button onclick="openCheckout('${item.id}')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">
-              Proses Keluar →
-            </button>
+            <button onclick="openCheckout('${item.id}')" class="btn-sm">Proses Keluar →</button>
           </div>
         `;
       }).join("");
@@ -581,9 +757,9 @@
 
     function buildEscPosBytes(text) {
       const encoder = new TextEncoder();
-      const initCmd = [0x1B, 0x40]; // ESC @ (Initialize printer)
+      const initCmd = [0x1B, 0x40];
       const bodyBytes = Array.from(encoder.encode(text + "\n\n\n"));
-      const cutCmd = [0x1D, 0x56, 0x42, 0x00]; // GS V B 0 (Partial/Full cut)
+      const cutCmd = [0x1D, 0x56, 0x42, 0x00];
       return new Uint8Array([...initCmd, ...bodyBytes, ...cutCmd]);
     }
 
@@ -609,7 +785,6 @@
         }
       }
 
-      // Fallback jika dibuka di luar WebView native
       const win = window.open("", "_blank", "width=320,height=480");
       if (win) {
         win.document.write(`<pre style="font-family:monospace;font-size:13px;white-space:pre-wrap;">${plainText}</pre><script>window.print();<\/script>`);
