@@ -1,30 +1,68 @@
 (function () {
   var currentCheckoutId = "";
 
+  function pad2(n) {
+    return String(Math.max(0, Number(n) || 0)).padStart(2, "0");
+  }
+
+  function formatHmsDateTime(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
+    return (
+      pad2(d.getDate()) +
+      "/" +
+      pad2(d.getMonth() + 1) +
+      "/" +
+      d.getFullYear() +
+      ", " +
+      pad2(d.getHours()) +
+      ":" +
+      pad2(d.getMinutes()) +
+      ":" +
+      pad2(d.getSeconds())
+    );
+  }
+
+  function formatHmsTimeOnly(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+
   function toDatetimeLocalValue(ts) {
     var d = new Date(Number(ts) || Date.now());
-    var pad = function (n) { return String(n).padStart(2, "0"); };
+    if (isNaN(d.getTime())) d = new Date();
     return (
       d.getFullYear() +
       "-" +
-      pad(d.getMonth() + 1) +
+      pad2(d.getMonth() + 1) +
       "-" +
-      pad(d.getDate()) +
+      pad2(d.getDate()) +
       "T" +
-      pad(d.getHours()) +
+      pad2(d.getHours()) +
       ":" +
-      pad(d.getMinutes())
+      pad2(d.getMinutes()) +
+      ":" +
+      pad2(d.getSeconds())
     );
+  }
+
+  function ensureSecondsStep(inputEl) {
+    if (!inputEl) return;
+    if (!inputEl.getAttribute("step")) {
+      inputEl.setAttribute("step", "1");
+    }
   }
 
   function getCheckoutTimestamps(ticket) {
     var entryVal = document.getElementById("coEntryDt")?.value;
     var exitVal = document.getElementById("coExitDt")?.value;
 
-    var startTs = entryVal ? new Date(entryVal).getTime() : Number(ticket.entryAt || Date.now());
+    var fallbackEntry = Number(ticket.entryAt || ticket.entryMs || Date.now());
+    var startTs = entryVal ? new Date(entryVal).getTime() : fallbackEntry;
     var endTs = exitVal ? new Date(exitVal).getTime() : Date.now();
 
-    var safeStart = Number.isNaN(startTs) ? Number(ticket.entryAt || Date.now()) : startTs;
+    var safeStart = Number.isNaN(startTs) ? fallbackEntry : startTs;
     var safeEnd = Number.isNaN(endTs) ? Date.now() : endTs;
 
     return {
@@ -35,6 +73,7 @@
   }
 
   function computeBill(ticket, settings) {
+    var s = settings || {};
     var isLost = Boolean(document.getElementById("coLost")?.checked);
     var times = getCheckoutTimestamps(ticket);
     var diffMs = times.diffMs;
@@ -43,18 +82,18 @@
     var hoursPart = Math.floor(totalMinutes / 60);
     var minsPart = totalMinutes % 60;
 
-    var graceMinutes = Math.max(0, Number(settings.graceMinutes) || 0);
+    var graceMinutes = Math.max(0, Number(s.graceMinutes) || 0);
     var graceMs = graceMinutes * 60000;
     var selectedType = document.getElementById("coType")?.value || ticket.vehicleType || "MOBIL";
     var isMotor = String(selectedType).toUpperCase() === "MOTOR";
 
     var firstRate = isMotor
-      ? (Number(settings.motorFirstRate ?? settings.rateMotor) || 3000)
-      : (Number(settings.carFirstRate ?? settings.rateMobil) || 5000);
+      ? (Number(s.motorFirstRate ?? s.rateMotor) || 3000)
+      : (Number(s.carFirstRate ?? s.rateMobil) || 5000);
     var nextRate = isMotor
-      ? (Number(settings.motorNextRate ?? settings.rateMotor) || 2000)
-      : (Number(settings.carNextRate ?? settings.rateMobil) || 3000);
-    var lostFee = Number(settings.lostFee) || 0;
+      ? (Number(s.motorNextRate ?? s.rateMotor) || 2000)
+      : (Number(s.carNextRate ?? s.rateMobil) || 3000);
+    var lostFee = Number(s.lostFee) || 0;
 
     var inGrace = diffMs <= graceMs && !isLost;
     var parkingFee = 0;
@@ -76,7 +115,7 @@
       inGrace: inGrace,
       isLost: isLost,
       lostFee: isLost ? lostFee : 0,
-      lostNote: settings.lostNote || "",
+      lostNote: s.lostNote || "",
       fee: totalFee
     };
   }
@@ -112,6 +151,8 @@
       isMember: Boolean(completed.isMember),
       entryMs: completed.entryMs || completed.entryAt,
       exitMs: completed.exitMs || completed.exitAt,
+      entryText: formatHmsDateTime(completed.entryMs || completed.entryAt),
+      exitText: formatHmsDateTime(completed.exitMs || completed.exitAt),
       payMethod: completed.payMethod || "TUNAI",
       received: completed.received ?? completed.fee ?? 0,
       change: completed.change ?? 0,
@@ -133,6 +174,8 @@
           "No. Struk : " + payload.code,
           "Plat No.  : " + payload.plate,
           "Kendaraan : " + payload.type,
+          "Masuk     : " + payload.entryText,
+          "Keluar    : " + payload.exitText,
           "Durasi    : " + calcPayload.hours + "j " + calcPayload.mins + "m",
           "TOTAL     : " + window.formatRupiah(calcPayload.total),
           "Bayar     : " + payload.payMethod + " (" + window.formatRupiah(payload.received) + ")",
@@ -152,7 +195,7 @@
   window.openCheckoutFor = function openCheckoutFor(ticketId) {
     currentCheckoutId = ticketId;
     var store = window.getPosStore();
-    var ticket = store.activeTickets.find(function (x) { return x.id === ticketId; });
+    var ticket = store.activeTickets.find(function (x) { return String(x.id) === String(ticketId); });
     var panel = document.getElementById("checkoutPanel");
     if (!ticket || !panel) return;
 
@@ -165,16 +208,21 @@
     var lostEl = document.getElementById("coLost");
     var recEl = document.getElementById("coReceived");
 
+    ensureSecondsStep(entryEl);
+    ensureSecondsStep(exitEl);
+
     if (codeEl) codeEl.textContent = ticket.id;
     if (plateEl) plateEl.value = ticket.plate || "";
     if (typeEl) {
       if (typeEl.options.length === 0) {
         typeEl.innerHTML = '<option value="MOTOR">Motor</option><option value="MOBIL">Mobil</option>';
       }
-      typeEl.value = ticket.vehicleType || "MOBIL";
+      typeEl.value = ticket.vehicleType || ticket.type || "MOBIL";
     }
-    if (entryEl) entryEl.value = toDatetimeLocalValue(ticket.entryAt);
-    if (exitEl) exitEl.value = toDatetimeLocalValue(Date.now());
+    var entryTs = Number(ticket.entryAt || ticket.entryMs || Date.now());
+    var nowTs = Date.now();
+    if (entryEl) entryEl.value = toDatetimeLocalValue(entryTs);
+    if (exitEl) exitEl.value = toDatetimeLocalValue(nowTs);
     if (lostEl) lostEl.checked = false;
     if (recEl) recEl.value = "";
 
@@ -189,7 +237,7 @@
   window.recalculateCheckout = function recalculateCheckout() {
     if (!currentCheckoutId) return;
     var store = window.getPosStore();
-    var ticket = store.activeTickets.find(function (x) { return x.id === currentCheckoutId; });
+    var ticket = store.activeTickets.find(function (x) { return String(x.id) === String(currentCheckoutId); });
     if (!ticket) return;
 
     var bill = computeBill(ticket, store.settings);
@@ -214,7 +262,7 @@
     }
 
     var store = window.getPosStore();
-    var idx = store.activeTickets.findIndex(function (x) { return x.id === currentCheckoutId; });
+    var idx = store.activeTickets.findIndex(function (x) { return String(x.id) === String(currentCheckoutId); });
     if (idx === -1) return;
 
     var ticket = store.activeTickets[idx];
@@ -293,11 +341,12 @@
       .slice()
       .reverse()
       .map(function (t) {
+        var entryTs = t.entryAt || t.entryMs || Date.now();
         return (
           '<div class="ticket-row" style="margin-bottom:8px;">' +
             '<div>' +
               '<div class="bold-md mono">' + (t.plate || "-") + ' <span class="badge">' + (t.vehicleType || "Mobil") + '</span></div>' +
-              '<div class="muted-xs">' + t.id + ' • Masuk: ' + new Date(t.entryAt).toLocaleTimeString("id-ID") + (t.note ? " • " + t.note : "") + '</div>' +
+              '<div class="muted-xs">' + t.id + ' • Masuk: ' + formatHmsTimeOnly(entryTs) + (t.note ? " • " + t.note : "") + '</div>' +
             '</div>' +
             '<button type="button" class="btn btn-sm btn-primary" onclick="openCheckoutFor(\'' + t.id + '\')">Keluar</button>' +
           '</div>'
@@ -307,6 +356,8 @@
   };
 
   window.renderTabKeluar = function renderTabKeluar() {
+    ensureSecondsStep(document.getElementById("coEntryDt"));
+    ensureSecondsStep(document.getElementById("coExitDt"));
     window.renderActiveTickets();
   };
 
