@@ -1,5 +1,25 @@
 (function () {
+  function ensureTariffEditor() {
+    var container = document.getElementById("tariffEditor");
+    if (!container) return;
+
+    if (!document.getElementById("cfgRateMotor")) {
+      container.innerHTML =
+        '<div class="grid-2">' +
+          '<div class="field">' +
+            '<label for="cfgRateMotor">Tarif Motor / Jam (Rp)</label>' +
+            '<input id="cfgRateMotor" type="number" min="0" step="500" class="input mono" onchange="saveSettingsFromForm()" />' +
+          '</div>' +
+          '<div class="field">' +
+            '<label for="cfgRateMobil">Tarif Mobil / Jam (Rp)</label>' +
+            '<input id="cfgRateMobil" type="number" min="0" step="500" class="input mono" onchange="saveSettingsFromForm()" />' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
   window.saveSettingsFromForm = function saveSettingsFromForm(showAlert) {
+    ensureTariffEditor();
     var store = window.getPosStore();
     var s = store.settings;
 
@@ -13,6 +33,8 @@
     s.graceMinutes = Number(document.getElementById("cfgGraceMinutes")?.value) || 0;
     s.autoCut = Boolean(document.getElementById("cfgAutoCut")?.checked);
     s.lostFee = Number(document.getElementById("cfgLostFee")?.value) || 10000;
+    s.rateMotor = Math.max(0, Number(document.getElementById("cfgRateMotor")?.value) || 0);
+    s.rateMobil = Math.max(0, Number(document.getElementById("cfgRateMobil")?.value) || 0);
     s.members = (document.getElementById("cfgMembers")?.value || "").trim();
 
     window.savePosStore(store);
@@ -27,6 +49,7 @@
   };
 
   window.renderTabSetting = function renderTabSetting() {
+    ensureTariffEditor();
     var s = window.getPosStore().settings;
 
     var map = [
@@ -39,6 +62,8 @@
       ["cfgBtFilter", s.btFilter || ""],
       ["cfgGraceMinutes", String(s.graceMinutes ?? 10)],
       ["cfgLostFee", String(s.lostFee ?? 10000)],
+      ["cfgRateMotor", String(s.rateMotor ?? 3000)],
+      ["cfgRateMobil", String(s.rateMobil ?? 5000)],
       ["cfgMembers", s.members || ""]
     ];
 
