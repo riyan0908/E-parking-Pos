@@ -22,18 +22,25 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.io.OutputStream
+import java.lang.ref.WeakReference
 import java.util.UUID
+import java.util.concurrent.Executors
 
 class PrinterManager(
-    private val activity: Activity,
+    activity: Activity,
     private val webViewProvider: () -> WebView?
 ) {
+    private val activityRef = WeakReference(activity)
+    private val appContext: Context = activity.applicationContext
     private val usbManager: UsbManager =
-        activity.getSystemService(Context.USB_SERVICE) as UsbManager
+        appContext.getSystemService(Context.USB_SERVICE) as UsbManager
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
     private var pendingUsbBytes: ByteArray? = null
+    private var pendingUsbDeviceName: String? = null
     private var isUsbReceiverRegistered = false
-    private val actionUsbPermission = "${activity.packageName}.USB_PERMISSION"
+
+    private val actionUsbPermission = "${appContext.packageName}.USB_PERMISSION"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
     private val usbReceiver = object : BroadcastReceiver() {
@@ -48,14 +55,19 @@ class PrinterManager(
                 }
                 val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                 val bytes = pendingUsbBytes
+                val devName = pendingUsbDeviceName ?: device?.deviceName ?: "USB Printer"
                 pendingUsbBytes = null
+                pendingUsbDeviceName = null
 
                 if (granted && device != null && bytes != null) {
-                    val ok = sendBytesToUsb(device, bytes)
-                    notifyPrintStatus(ok, if (ok) "Berhasil cetak via USB OTG" else "Gagal cetak via USB OTG")
+                    ioExecutor.execute {
+                        val outcome = sendBytesToUsb(device, bytes, devName)
+                        publishOutcome(outcome)
+                    }
                 } else {
-                    showToast("Izin USB OTG ditolak")
-                    notifyPrintStatus(false, "Izin USB OTG ditolak")
+                    publishOutcome(
+                        PrintOutcome.Failure(PrintChannel.USB, "Izin USB OTG ditolak")
+                    )
                 }
             }
         }
@@ -65,57 +77,66 @@ class PrinterManager(
         if (isUsbReceiverRegistered) return
         val filter = IntentFilter(actionUsbPermission)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            appContext.registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
-            activity.registerReceiver(usbReceiver, filter)
+            appContext.registerReceiver(usbReceiver, filter)
         }
         isUsbReceiverRegistered = true
     }
 
     fun unregister() {
         pendingUsbBytes = null
-        if (!isUsbReceiverRegistered) return
-        try {
-            activity.unregisterReceiver(usbReceiver)
-        } catch (_: IllegalArgumentException) {
+        pendingUsbDeviceName = null
+        if (isUsbReceiverRegistered) {
+            try {
+                appContext.unregisterReceiver(usbReceiver)
+            } catch (_: IllegalArgumentException) {
+            }
+            isUsbReceiverRegistered = false
         }
-        isUsbReceiverRegistered = false
+        ioExecutor.shutdownNow()
     }
 
     fun printUsbBase64(base64Data: String): Boolean {
+        val act = activityRef.get()
         return try {
             val bytes = Base64.decode(base64Data, Base64.DEFAULT)
             val device = usbManager.deviceList.values.firstOrNull()
             if (device == null) {
-                showToast("Perangkat USB OTG tidak terdeteksi")
-                notifyPrintStatus(false, "Perangkat USB OTG tidak terdeteksi")
+                publishOutcome(PrintOutcome.Failure(PrintChannel.USB, "Perangkat USB OTG tidak terdeteksi"))
                 return false
             }
 
             if (usbManager.hasPermission(device)) {
-                val ok = sendBytesToUsb(device, bytes)
-                notifyPrintStatus(ok, if (ok) "Berhasil cetak via USB OTG" else "Gagal cetak via USB OTG")
-                ok
-            } else {
+                ioExecutor.execute {
+                    val outcome = sendBytesToUsb(device, bytes, device.deviceName ?: "USB Printer")
+                    publishOutcome(outcome)
+                }
+                true
+            } else if (act != null && !act.isFinishing) {
                 pendingUsbBytes = bytes
+                pendingUsbDeviceName = device.deviceName ?: "USB Printer"
                 val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     PendingIntent.FLAG_MUTABLE
                 } else {
                     0
                 }
                 val pi = PendingIntent.getBroadcast(
-                    activity,
+                    act,
                     0,
-                    Intent(actionUsbPermission).setPackage(activity.packageName),
+                    Intent(actionUsbPermission).setPackage(appContext.packageName),
                     flags
                 )
                 usbManager.requestPermission(device, pi)
+                publishOutcome(PrintOutcome.Pending(PrintChannel.USB, "Meminta izin USB OTG..."))
                 true
+            } else {
+                publishOutcome(PrintOutcome.Failure(PrintChannel.USB, "Activity tidak aktif untuk izin USB"))
+                false
             }
         } catch (e: Exception) {
-            showToast("Error USB: ${e.message}")
-            notifyPrintStatus(false, "Error USB: ${e.message}")
+            publishOutcome(PrintOutcome.Failure(PrintChannel.USB, "Error USB: ${e.message}", e))
             false
         }
     }
@@ -123,44 +144,45 @@ class PrinterManager(
     fun printBluetoothBase64(deviceNameFilter: String?, base64Data: String): Boolean {
         return try {
             val bytes = Base64.decode(base64Data, Base64.DEFAULT)
-            Thread {
-                val ok = sendBytesToBluetooth(deviceNameFilter, bytes)
-                notifyPrintStatus(
-                    ok,
-                    if (ok) "Berhasil cetak Bluetooth" else "Gagal cetak Bluetooth"
-                )
-            }.start()
+            ioExecutor.execute {
+                val outcome = sendBytesToBluetooth(deviceNameFilter, bytes)
+                publishOutcome(outcome)
+            }
             true
         } catch (e: Exception) {
-            showToast("Error Bluetooth: ${e.message}")
-            notifyPrintStatus(false, "Error Bluetooth: ${e.message}")
+            publishOutcome(PrintOutcome.Failure(PrintChannel.BT, "Error Bluetooth: ${e.message}", e))
             false
         }
     }
 
     fun printRawBtText(rawText: String): Boolean {
+        val act = activityRef.get()
         return try {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 setPackage("ru.a402d.rawbtprinter")
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, rawText)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (act == null) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             }
-            activity.startActivity(intent)
-            notifyPrintStatus(true, "Dikirim ke RawBT")
+            if (act != null && !act.isFinishing) {
+                act.startActivity(intent)
+            } else {
+                appContext.startActivity(intent)
+            }
+            publishOutcome(PrintOutcome.Success(PrintChannel.RAWBT, "Dikirim ke RawBT"))
             true
         } catch (e: Exception) {
-            showToast("RawBT tidak terinstal")
-            notifyPrintStatus(false, "RawBT tidak terinstal")
+            publishOutcome(PrintOutcome.Failure(PrintChannel.RAWBT, "RawBT tidak terinstal", e))
             false
         }
     }
 
-    private fun sendBytesToUsb(device: UsbDevice, data: ByteArray): Boolean {
-        val connection = usbManager.openDevice(device) ?: run {
-            showToast("Gagal membuka koneksi USB printer")
-            return false
-        }
+    private fun sendBytesToUsb(device: UsbDevice, data: ByteArray, devName: String): PrintOutcome {
+        val connection = usbManager.openDevice(device)
+            ?: return PrintOutcome.Failure(PrintChannel.USB, "Gagal membuka koneksi USB printer")
+
         return try {
             for (i in 0 until device.interfaceCount) {
                 val intf = device.getInterface(i)
@@ -173,18 +195,15 @@ class PrinterManager(
                             val sent = connection.bulkTransfer(ep, data, data.size, 3000)
                             connection.releaseInterface(intf)
                             if (sent >= 0) {
-                                showToast("Berhasil cetak via USB OTG")
-                                return true
+                                return PrintOutcome.Success(PrintChannel.USB, "Berhasil cetak via $devName")
                             }
                         }
                     }
                 }
             }
-            showToast("Endpoint OUT printer USB tidak ditemukan")
-            false
+            PrintOutcome.Failure(PrintChannel.USB, "Endpoint OUT printer USB tidak ditemukan")
         } catch (e: Exception) {
-            showToast("Error USB: ${e.message}")
-            false
+            PrintOutcome.Failure(PrintChannel.USB, "Error USB: ${e.message}", e)
         } finally {
             try {
                 connection.close()
@@ -193,25 +212,22 @@ class PrinterManager(
         }
     }
 
-    private fun sendBytesToBluetooth(deviceNameFilter: String?, data: ByteArray): Boolean {
-        val btManager = activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+    private fun sendBytesToBluetooth(deviceNameFilter: String?, data: ByteArray): PrintOutcome {
+        val btManager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val adapter: BluetoothAdapter? = btManager.adapter
         if (adapter == null || !adapter.isEnabled) {
-            showToast("Bluetooth HP belum aktif")
-            return false
+            return PrintOutcome.Failure(PrintChannel.BT, "Bluetooth HP belum aktif")
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            ContextCompat.checkSelfPermission(activity, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) {
-            showToast("Izin Bluetooth belum diberikan")
-            return false
+            return PrintOutcome.Failure(PrintChannel.BT, "Izin Bluetooth belum diberikan")
         }
 
         val bonded: Set<BluetoothDevice> = try {
             adapter.bondedDevices
         } catch (e: SecurityException) {
-            showToast("Izin Bluetooth ditolak: ${e.message}")
-            return false
+            return PrintOutcome.Failure(PrintChannel.BT, "Izin Bluetooth ditolak: ${e.message}", e)
         }
 
         val target: BluetoothDevice? = if (!deviceNameFilter.isNullOrBlank()) {
@@ -227,8 +243,13 @@ class PrinterManager(
         }
 
         if (target == null) {
-            showToast("Printer Bluetooth belum di-pair di pengaturan HP")
-            return false
+            return PrintOutcome.Failure(PrintChannel.BT, "Printer Bluetooth belum di-pair di pengaturan HP")
+        }
+
+        val targetName = try {
+            target.name ?: "Bluetooth Printer"
+        } catch (_: SecurityException) {
+            "Bluetooth Printer"
         }
 
         var socket: BluetoothSocket? = null
@@ -244,36 +265,35 @@ class PrinterManager(
             out.write(data)
             out.flush()
             Thread.sleep(250)
-            val targetName = try {
-                target.name ?: "Bluetooth Printer"
-            } catch (_: SecurityException) {
-                "Bluetooth Printer"
-            }
-            showToast("Berhasil cetak ke $targetName")
-            true
+            PrintOutcome.Success(PrintChannel.BT, "Berhasil cetak ke $targetName")
         } catch (e: Exception) {
-            showToast("Gagal cetak Bluetooth: ${e.message}")
-            false
+            PrintOutcome.Failure(PrintChannel.BT, "Gagal cetak Bluetooth: ${e.message}", e)
         } finally {
             try { out?.close() } catch (_: Exception) {}
             try { socket?.close() } catch (_: Exception) {}
         }
     }
 
-    private fun notifyPrintStatus(success: Boolean, message: String) {
-        val wv = webViewProvider() ?: return
-        val escaped = message.replace("\\", "\\\\").replace("'", "\\'")
-        activity.runOnUiThread {
-            wv.evaluateJavascript(
-                "if(typeof window.onNativePrinterResult==='function'){window.onNativePrinterResult($success,'$escaped');}",
-                null
-            )
+    private fun publishOutcome(outcome: PrintOutcome) {
+        val (ok, msg) = when (outcome) {
+            is PrintOutcome.Success -> true to outcome.message
+            is PrintOutcome.Pending -> true to outcome.message
+            is PrintOutcome.Failure -> false to outcome.message
         }
-    }
 
-    private fun showToast(msg: String) {
-        activity.runOnUiThread {
-            Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+        val act = activityRef.get()
+        if (act != null && !act.isFinishing) {
+            act.runOnUiThread {
+                Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
+                val wv = webViewProvider()
+                if (wv != null) {
+                    val escaped = msg.replace("\\", "\\\\").replace("'", "\\'")
+                    wv.evaluateJavascript(
+                        "if(typeof window.onNativePrinterResult==='function'){window.onNativePrinterResult($ok,'$escaped');}",
+                        null
+                    )
+                }
+            }
         }
     }
 }
