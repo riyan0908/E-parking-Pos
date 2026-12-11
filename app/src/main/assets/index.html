@@ -8,21 +8,30 @@
 </head>
 <body class="theme-light">
 
-  <!-- GERBANG LOGIN & DAFTAR ANGGOTA -->
+  <!-- GERBANG LOGIN & DAFTAR ANGGOTA (TERPISAH TAB) -->
   <section id="auth-view" class="container" style="max-width:480px;padding-top:24px;">
     <div class="card">
       <div class="card-header">
         <div>
           <div class="brand">E-PARKIR POS</div>
-          <div class="muted-xs">Masuk atau Daftar Akun Anggota</div>
+          <div class="muted-xs">Akses Akun Anggota &amp; Admin</div>
         </div>
         <span class="sub-tag">Firebase</span>
       </div>
 
+      <div class="grid-2" style="margin-bottom:14px;">
+        <button type="button" id="tab-auth-login" onclick="switchAuthTab('login')" class="btn btn-primary btn-sm">
+          Login
+        </button>
+        <button type="button" id="tab-auth-register" onclick="switchAuthTab('register')" class="btn btn-ghost btn-sm">
+          Daftar Anggota
+        </button>
+      </div>
+
       <div id="auth-status-msg" class="muted-xs" style="margin-bottom:12px;color:var(--accent);"></div>
 
+      <!-- HALAMAN LOGIN -->
       <form id="login-form" class="stack-sm">
-        <div class="card-subheader" style="margin-top:0;">Login</div>
         <div class="field">
           <label for="login-email">Email</label>
           <input id="login-email" type="email" required placeholder="operator@email.com" class="input" />
@@ -34,10 +43,8 @@
         <button type="submit" class="btn btn-primary btn-lg">Masuk</button>
       </form>
 
-      <hr style="margin:18px 0;opacity:0.2;" />
-
-      <form id="register-form" class="stack-sm">
-        <div class="card-subheader" style="margin-top:0;">Daftar Anggota Baru</div>
+      <!-- HALAMAN DAFTAR ANGGOTA -->
+      <form id="register-form" class="stack-sm hidden">
         <div class="field">
           <label for="reg-name">Nama Lengkap</label>
           <input id="reg-name" type="text" required placeholder="Nama anggota" class="input" />
