@@ -5,6 +5,8 @@ import { initPosOnce, getPosSettings, refreshPosFromStorage } from "./pos-parkir
 import { initAdminPanel, hideAdminPanel } from "./admin-panel.js";
 import { $ } from "./storage.js";
 
+let pendingAuthStatus = "";
+
 function switchAuthTab(tabName) {
   const isLogin = tabName !== "register";
   $("login-form")?.classList.toggle("hidden", !isLogin);
@@ -12,13 +14,19 @@ function switchAuthTab(tabName) {
 }
 
 function showAuthGate(message = "") {
+  if (message) {
+    pendingAuthStatus = message;
+  }
   if ($("auth-view")) $("auth-view").classList.remove("hidden");
   if ($("app-view")) $("app-view").classList.add("hidden");
-  if ($("auth-status-msg")) $("auth-status-msg").textContent = message;
+  if ($("auth-status-msg")) {
+    $("auth-status-msg").textContent = message || pendingAuthStatus || "";
+  }
   switchAuthTab("login");
 }
 
 function showParkingWorkspace(profile) {
+  pendingAuthStatus = "";
   if ($("auth-view")) $("auth-view").classList.add("hidden");
   if ($("app-view")) $("app-view").classList.remove("hidden");
   if ($("user-info-badge")) {
@@ -41,7 +49,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   initLoginModule({
     onError: (msg) => showAuthGate(msg),
-    onSwitchToRegister: () => switchAuthTab("register")
+    onSwitchToRegister: () => {
+      pendingAuthStatus = "";
+      if ($("auth-status-msg")) $("auth-status-msg").textContent = "";
+      switchAuthTab("register");
+    }
   });
 
   initDaftarModule({
@@ -51,12 +63,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   $("logout-btn")?.addEventListener("click", async () => {
+    pendingAuthStatus = "";
     await logoutUser();
   });
 
   watchAuthState(async (profile) => {
     if (!profile) {
-      showAuthGate("");
+      showAuthGate(pendingAuthStatus);
       return;
     }
 
