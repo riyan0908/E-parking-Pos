@@ -8,6 +8,22 @@ function switchAuthTab(tabName) {
 
 var __fbAuth = null;
 var __fbDb = null;
+var __unsubscribeMembers = null;
+
+function notifyAuthInfo(title, message, asToast) {
+  if (asToast && typeof window.posToast === "function") {
+    window.posToast(String(message || ""));
+    return;
+  }
+  if (typeof window.posAlert === "function") {
+    window.posAlert({
+      title: title || "E-Parkir POS",
+      message: String(message || "")
+    });
+    return;
+  }
+  alert(String(message || ""));
+}
 
 function ensureFirebaseCompat() {
   if (__fbAuth && __fbDb) return true;
@@ -32,10 +48,57 @@ function ensureFirebaseCompat() {
   }
 }
 
+function ensureForgotPasswordCompatButton() {
+  var loginForm = document.getElementById("login-form");
+  if (!loginForm || document.getElementById("btn-forgot-password-compat")) return;
+
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "btn-forgot-password-compat";
+  btn.className = "btn btn-ghost btn-sm";
+  btn.textContent = "Lupa Password?";
+
+  var regBtn = document.getElementById("btn-go-register");
+  if (regBtn && regBtn.parentElement) {
+    regBtn.insertAdjacentElement("beforebegin", btn);
+  } else {
+    loginForm.appendChild(btn);
+  }
+
+  btn.addEventListener("click", async function () {
+    var email = (document.getElementById("login-email")?.value || "").trim();
+    if (!email) {
+      notifyAuthInfo("Email Wajib Diisi", "Masukkan alamat email akun terlebih dahulu sebelum menekan Lupa Password.");
+      return;
+    }
+    if (!ensureFirebaseCompat()) {
+      notifyAuthInfo("Firebase Belum Siap", "Firebase SDK belum termuat di WebView.");
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      await __fbAuth.sendPasswordResetEmail(email);
+      notifyAuthInfo(
+        "Email Reset Terkirim",
+        "Tautan reset password telah dikirim ke " + email + ". Cek kotak masuk atau folder Spam."
+      );
+    } catch (err) {
+      notifyAuthInfo(
+        "Gagal Kirim Reset",
+        "Tidak dapat mengirim email reset password: " + (err && err.message ? err.message : String(err))
+      );
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
 ensureFirebaseCompat();
 
 document.addEventListener("DOMContentLoaded", function () {
   switchAuthTab("login");
+  ensureForgotPasswordCompatButton();
 
   var regForm = document.getElementById("register-form");
   regForm?.addEventListener("submit", async function (e) {
@@ -43,13 +106,20 @@ document.addEventListener("DOMContentLoaded", function () {
     var name = (document.getElementById("reg-name")?.value || "").trim();
     var email = (document.getElementById("reg-email")?.value || "").trim();
     var password = document.getElementById("reg-password")?.value || "";
-    var plate = (document.getElementById("reg-plate")?.value || "").trim().toUpperCase();
+    var plate = (document.getElementById("reg-plate")?.value || "").replace(/\s+/g, " ").trim().toUpperCase();
     var phone = (document.getElementById("reg-phone")?.value || "").trim();
 
-    if (!name || !email) return alert("Nama lengkap dan email wajib diisi.");
-    if (password.length < 6) return alert("Password minimal 6 karakter.");
+    if (!name || !email) {
+      return notifyAuthInfo("Data Belum Lengkap", "Nama lengkap dan email wajib diisi.");
+    }
+    if (password.length < 6) {
+      return notifyAuthInfo("Password Terlalu Pendek", "Password minimal 6 karakter.");
+    }
     if (!ensureFirebaseCompat()) {
-      return alert("Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong"));
+      return notifyAuthInfo(
+        "Firebase Belum Siap",
+        "Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong")
+      );
     }
 
     var btn = regForm.querySelector('button[type="submit"]');
@@ -68,18 +138,20 @@ document.addEventListener("DOMContentLoaded", function () {
         createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       });
-      await __fbAuth.signOut();
+      try {
+        await __fbAuth.signOut();
+      } catch (_) {}
       regForm.reset();
       switchAuthTab("login");
       var sukses = "Pendaftaran berhasil! Silakan tunggu persetujuan admin sebelum login.";
       var msgEl = document.getElementById("auth-status-msg");
       if (msgEl) msgEl.textContent = sukses;
-      alert(sukses);
+      notifyAuthInfo("Pendaftaran Berhasil", sukses);
     } catch (err) {
       var gagal = "Pendaftaran gagal: " + (err && err.message ? err.message : String(err));
       var msgEl2 = document.getElementById("auth-status-msg");
       if (msgEl2) msgEl2.textContent = gagal;
-      alert(gagal);
+      notifyAuthInfo("Pendaftaran Gagal", gagal);
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -90,8 +162,14 @@ document.addEventListener("DOMContentLoaded", function () {
     e.preventDefault();
     var email = (document.getElementById("login-email")?.value || "").trim();
     var password = document.getElementById("login-password")?.value || "";
+    if (!email || !password) {
+      return notifyAuthInfo("Login Gagal", "Email dan password wajib diisi.");
+    }
     if (!ensureFirebaseCompat()) {
-      return alert("Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong"));
+      return notifyAuthInfo(
+        "Firebase Belum Siap",
+        "Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong")
+      );
     }
 
     var btn = loginForm.querySelector('button[type="submit"]');
@@ -99,23 +177,38 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       var cred = await __fbAuth.signInWithEmailAndPassword(email, password);
       var docSnap = await __fbDb.collection("users").doc(cred.user.uid).get();
-      var profile = docSnap.exists ? docSnap.data() : { email: cred.user.email, name: cred.user.email, role: "member", status: "pending" };
+      var profile = docSnap.exists
+        ? docSnap.data()
+        : { email: cred.user.email, name: cred.user.email, role: "member", status: "pending" };
 
       if (profile.role !== "admin" && profile.status !== "active") {
-        await __fbAuth.signOut();
-        alert('Akun berstatus "' + (profile.status || "pending") + '". Hubungi admin untuk mengaktifkan.');
+        try {
+          await __fbAuth.signOut();
+        } catch (_) {}
+        notifyAuthInfo(
+          "Akun Belum Aktif",
+          'Akun berstatus "' + (profile.status || "pending") + '". Hubungi admin untuk mengaktifkan.'
+        );
         return;
       }
 
       document.getElementById("auth-view")?.classList.add("hidden");
       document.getElementById("app-view")?.classList.remove("hidden");
       var badge = document.getElementById("user-info-badge");
-      if (badge) badge.textContent = (profile.name || profile.email) + " • " + String(profile.role || "member").toUpperCase();
+      if (badge) {
+        badge.textContent = (profile.name || profile.email) + " • " + String(profile.role || "member").toUpperCase();
+      }
 
       if (typeof initPosOnce === "function") initPosOnce();
+
+      if (typeof __unsubscribeMembers === "function") {
+        __unsubscribeMembers();
+        __unsubscribeMembers = null;
+      }
+
       if (profile.role === "admin") {
         document.getElementById("admin-panel")?.classList.remove("hidden");
-        __fbDb.collection("users").orderBy("createdAt", "desc").onSnapshot(function (snap) {
+        __unsubscribeMembers = __fbDb.collection("users").orderBy("createdAt", "desc").onSnapshot(function (snap) {
           var listEl = document.getElementById("members-list");
           if (!listEl) return;
           var rows = [];
@@ -138,16 +231,27 @@ document.addEventListener("DOMContentLoaded", function () {
           });
           listEl.innerHTML = rows.length ? rows.join("") : '<div class="muted-xs">Belum ada anggota terdaftar.</div>';
         });
+      } else {
+        document.getElementById("admin-panel")?.classList.add("hidden");
       }
     } catch (err) {
-      alert("Login gagal: " + (err && err.message ? err.message : String(err)));
+      notifyAuthInfo("Login Gagal", "Login gagal: " + (err && err.message ? err.message : String(err)));
     } finally {
       if (btn) btn.disabled = false;
     }
   });
 
   document.getElementById("logout-btn")?.addEventListener("click", async function () {
-    try { if (__fbAuth) await __fbAuth.signOut(); } catch (_) {}
+    if (typeof __unsubscribeMembers === "function") {
+      __unsubscribeMembers();
+      __unsubscribeMembers = null;
+    }
+    try {
+      if (__fbAuth) await __fbAuth.signOut();
+    } catch (_) {}
+    var passEl = document.getElementById("login-password");
+    if (passEl) passEl.value = "";
+    document.getElementById("admin-panel")?.classList.add("hidden");
     document.getElementById("app-view")?.classList.add("hidden");
     document.getElementById("auth-view")?.classList.remove("hidden");
     switchAuthTab("login");
@@ -161,7 +265,8 @@ window.updateMemberStatusCompat = async function (uid, nextStatus) {
       status: nextStatus,
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
     });
+    notifyAuthInfo("Status Diperbarui", 'Status anggota diubah menjadi "' + nextStatus + '".', true);
   } catch (err) {
-    alert("Gagal memperbarui status: " + (err && err.message ? err.message : err));
+    notifyAuthInfo("Gagal Memperbarui", "Gagal memperbarui status: " + (err && err.message ? err.message : err));
   }
 };
