@@ -1,7 +1,7 @@
 (function () {
   const DEFAULT_TARIFFS = {
     MOTOR: { label: "Motor", first: 3000, next: 2000, maxDaily: 15000 },
-    MOBIL: { label: "Mobil", first: 6000, next: 4000, maxDaily: 35000 },
+    MOBIL: { label: "Mobil", first: 5000, next: 3000, maxDaily: 35000 },
     TRUK:  { label: "Truk / Box", first: 10000, next: 6000, maxDaily: 60000 }
   };
 
@@ -65,8 +65,8 @@
 
   function calculateParkingFee(type, entryMs, exitMs, options = {}) {
     const settings = readActiveSettings();
-    const graceMinutes = Math.max(0, Number(settings.graceMinutes || 0));
-    const lostFeeConfig = Math.max(0, Number(settings.lostFee != null ? settings.lostFee : 15000));
+    const graceMinutes = Math.max(0, Number(settings.graceMinutes ?? 10));
+    const lostFeeConfig = Math.max(0, Number(settings.lostFee ?? 10000));
     const cfg = getTariffConfig(type);
 
     const diffMs = Math.max(0, Number(exitMs || 0) - Number(entryMs || 0));
