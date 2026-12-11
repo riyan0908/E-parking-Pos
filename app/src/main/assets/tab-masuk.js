@@ -62,6 +62,61 @@
     }
   }
 
+  function ensureMasukActiveCard() {
+    if (document.getElementById("masukActiveTicketList")) return;
+    var viewMasuk = document.getElementById("view-masuk");
+    if (!viewMasuk) return;
+
+    var card = document.createElement("div");
+    card.className = "card";
+    card.style.marginTop = "12px";
+    card.innerHTML =
+      '<div class="card-header">' +
+        '<h2>Data Kendaraan Masuk (Aktif)</h2>' +
+        '<span class="sub-tag">Pegangan Tiket</span>' +
+      '</div>' +
+      '<div id="masukActiveTicketList" class="stack-sm"></div>';
+    viewMasuk.appendChild(card);
+  }
+
+  function renderMasukActiveList() {
+    ensureMasukActiveCard();
+    var listEl = document.getElementById("masukActiveTicketList");
+    if (!listEl || typeof window.getPosStore !== "function") return;
+
+    var store = window.getPosStore();
+    var items = Array.isArray(store.activeTickets) ? store.activeTickets : [];
+
+    if (!items.length) {
+      listEl.innerHTML = '<div class="muted-xs">Belum ada data kendaraan masuk yang aktif.</div>';
+      return;
+    }
+
+    listEl.innerHTML = items
+      .slice()
+      .reverse()
+      .map(function (t) {
+        var entryMs = t.entryMs || t.entryAt || Date.now();
+        var vType = String(t.vehicleType || t.type || "MOBIL").toUpperCase();
+        var typeLabel = vType === "MOTOR" ? "Motor" : "Mobil";
+        return (
+          '<div class="ticket-row" style="margin-bottom:8px;flex-direction:column;align-items:stretch;gap:8px;">' +
+            '<div>' +
+              '<div class="bold-md mono">' + (t.plate || "-") + ' <span class="badge">' + typeLabel + '</span>' + (t.isMember ? ' <span class="badge">Member</span>' : '') + '</div>' +
+              '<div class="muted-xs">' + (t.code || t.id) + ' • Masuk: ' + new Date(entryMs).toLocaleString("id-ID") + (t.note ? ' • ' + t.note : '') + '</div>' +
+            '</div>' +
+            '<div class="row-gap" style="flex-wrap:wrap;justify-content:flex-end;">' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="viewActiveTicket(\'' + t.id + '\')">Lihat</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="reprintActiveTicket(\'' + t.id + '\')">Cetak Ulang</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="switchView(\'keluar\');openEditActiveTicket(\'' + t.id + '\')">Edit</button>' +
+              '<button type="button" class="btn btn-sm btn-danger" onclick="deleteActiveTicket(\'' + t.id + '\')">Hapus</button>' +
+            '</div>' +
+          '</div>'
+        );
+      })
+      .join("");
+  }
+
   window.toggleEntryTimeInput = function toggleEntryTimeInput() {
     var mode = document.getElementById("inTimeMode")?.value || "auto";
     var box = document.getElementById("inManualBox");
@@ -148,6 +203,7 @@
       typeSel.innerHTML = '<option value="MOTOR">Motor</option><option value="MOBIL">Mobil</option>';
     }
     window.toggleEntryTimeInput();
+    renderMasukActiveList();
   };
 
   window.initTabMasuk = function initTabMasuk() {
