@@ -40,9 +40,11 @@ function getSavedBuildingLogoSrc() {
     }
     var cfgLogo = document.getElementById("cfgLogoPreview");
     var headerLogo = document.getElementById("headerBrandLogo");
-    return (cfgLogo && cfgLogo.getAttribute("src")) ||
-           (headerLogo && headerLogo.getAttribute("src")) ||
-           "";
+    return (
+      (cfgLogo && cfgLogo.getAttribute("src")) ||
+      (headerLogo && headerLogo.getAttribute("src")) ||
+      ""
+    );
   } catch (_) {
     return "";
   }
@@ -56,9 +58,13 @@ function syncPreviewLogo() {
   if (savedLogo) {
     logoImg.src = savedLogo;
     logoImg.classList.remove("hidden");
+    logoImg.style.display = "block";
+    logoImg.style.visibility = "visible";
+    logoImg.style.opacity = "1";
   } else {
     logoImg.removeAttribute("src");
     logoImg.classList.add("hidden");
+    logoImg.style.display = "none";
   }
 }
 
@@ -149,10 +155,7 @@ function buildEscPosBytesWithLogo(receiptText) {
   }
 
   var sourceImg =
-    previewImg &&
-    previewImg.src === logoSrc &&
-    previewImg.complete &&
-    previewImg.naturalWidth > 0
+    previewImg && previewImg.complete && previewImg.naturalWidth > 0
       ? previewImg
       : null;
 
