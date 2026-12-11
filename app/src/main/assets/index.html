@@ -31,7 +31,7 @@
           <input id="login-password" type="password" required placeholder="Minimal 6 karakter" class="input" />
         </div>
         <button type="submit" class="btn btn-primary btn-lg">Masuk</button>
-        <button type="button" id="btn-go-register" class="btn btn-ghost btn-sm">
+        <button type="button" id="btn-go-register" onclick="switchAuthTab('register')" class="btn btn-ghost btn-sm">
           Belum punya akun? Daftar Anggota
         </button>
       </form>
@@ -61,7 +61,7 @@
           </div>
         </div>
         <button type="submit" class="btn btn-accent btn-lg">Daftar Anggota</button>
-        <button type="button" id="btn-go-login" class="btn btn-ghost btn-sm">
+        <button type="button" id="btn-go-login" onclick="switchAuthTab('login')" class="btn btn-ghost btn-sm">
           Sudah punya akun? Kembali ke Login
         </button>
       </form>
@@ -380,7 +380,27 @@
     </div>
   </div>
 
+  <script src="tariff.js"></script>
   <script src="printer.js"></script>
+  <script>
+    function switchAuthTab(tabName) {
+      var isLogin = tabName !== "register";
+      var loginForm = document.getElementById("login-form");
+      var regForm = document.getElementById("register-form");
+      if (loginForm) loginForm.classList.toggle("hidden", !isLogin);
+      if (regForm) regForm.classList.toggle("hidden", isLogin);
+    }
+
+    window.addEventListener("error", function (e) {
+      var msg = document.getElementById("auth-status-msg");
+      if (msg) msg.textContent = "Error JS: " + (e.message || e.filename || "Gagal memuat skrip");
+    });
+
+    window.addEventListener("unhandledrejection", function (e) {
+      var msg = document.getElementById("auth-status-msg");
+      if (msg) msg.textContent = "Error Async: " + (e.reason && e.reason.message ? e.reason.message : e.reason);
+    });
+  </script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
