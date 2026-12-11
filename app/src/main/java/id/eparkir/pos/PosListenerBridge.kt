@@ -1,5 +1,7 @@
 package id.eparkir.pos
 
+import android.os.Handler
+import android.os.Looper
 import android.webkit.JavascriptInterface
 
 interface PosEventListener {
@@ -11,18 +13,37 @@ interface PosEventListener {
 class PosListenerBridge(
     private val listener: PosEventListener
 ) {
-    @JavascriptInterface
-    fun notifyAuthState(isLoggedIn: Boolean, roleOrLabel: String = "") {
-        listener.onAuthStateChanged(isLoggedIn, roleOrLabel.orEmpty())
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.post(block)
+        }
     }
 
     @JavascriptInterface
-    fun notifyViewChanged(viewName: String) {
-        listener.onViewChanged(viewName.orEmpty())
+    fun notifyAuthState(isLoggedIn: Boolean, roleOrLabel: String?) {
+        val cleanRole = roleOrLabel.orEmpty()
+        runOnMain {
+            listener.onAuthStateChanged(isLoggedIn, cleanRole)
+        }
     }
 
     @JavascriptInterface
-    fun notifyPrinterStatus(statusText: String) {
-        listener.onPrinterStatusChanged(statusText.orEmpty())
+    fun notifyViewChanged(viewName: String?) {
+        val cleanView = viewName.orEmpty()
+        runOnMain {
+            listener.onViewChanged(cleanView)
+        }
+    }
+
+    @JavascriptInterface
+    fun notifyPrinterStatus(statusText: String?) {
+        val cleanStatus = statusText.orEmpty()
+        runOnMain {
+            listener.onPrinterStatusChanged(cleanStatus)
+        }
     }
 }
