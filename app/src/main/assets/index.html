@@ -42,10 +42,13 @@
   <div id="app-view" class="hidden">
     <header class="topbar">
       <div class="topbar-inner">
-        <div>
-          <div id="headerBrandTitle" class="brand">E-PARKIR POS</div>
-          <div id="headerLocationSub" class="muted-xs">Gedung / Area Parkir</div>
-          <div id="clockDisplay" class="clock mono">--:--:--</div>
+        <div class="row-gap" style="align-items:center;">
+          <img id="headerBrandLogo" alt="Logo Gedung" class="hidden" style="max-height:40px;max-width:64px;object-fit:contain;border-radius:4px;" />
+          <div>
+            <div id="headerBrandTitle" class="brand">E-PARKIR POS</div>
+            <div id="headerLocationSub" class="muted-xs">Gedung / Area Parkir</div>
+            <div id="clockDisplay" class="clock mono">--:--:--</div>
+          </div>
         </div>
         <div class="topbar-actions">
           <span id="user-info-badge" class="status-pill">User</span>
@@ -161,6 +164,14 @@
           </div>
           <div class="field"><label for="cfgStreetAddress">Alamat Jalan</label><input id="cfgStreetAddress" type="text" placeholder="Jl. ... No. ..." class="input" onchange="saveSettingsFromForm()" /></div>
           <div class="field"><label for="cfgFooterNote">Catatan Kaki Struk</label><input id="cfgFooterNote" type="text" placeholder="Simpan tiket saat keluar" class="input" onchange="saveSettingsFromForm()" /></div>
+          <div class="field">
+            <label for="cfgLogoFile">Logo Gedung / Area Parkir</label>
+            <input id="cfgLogoFile" type="file" accept="image/*" class="input" onchange="(function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(e){var url=e.target.result||'';var p=document.getElementById('cfgLogoPreview');var h=document.getElementById('headerBrandLogo');if(p){p.src=url;p.classList.toggle('hidden',!url);}if(h){h.src=url;h.classList.toggle('hidden',!url);}try{localStorage.setItem('eparkir_building_logo',url);}catch(_){}};r.readAsDataURL(f);})(event)" />
+            <div class="row-gap" style="margin-top:8px;align-items:center;">
+              <img id="cfgLogoPreview" alt="Logo Gedung" class="hidden" style="max-height:56px;max-width:140px;object-fit:contain;border-radius:6px;" />
+              <button type="button" onclick="(function(){var i=document.getElementById('cfgLogoFile');var p=document.getElementById('cfgLogoPreview');var h=document.getElementById('headerBrandLogo');if(i)i.value='';if(p){p.removeAttribute('src');p.classList.add('hidden');}if(h){h.removeAttribute('src');h.classList.add('hidden');}try{localStorage.removeItem('eparkir_building_logo');}catch(_){}})()" class="btn btn-ghost btn-sm">Hapus Logo</button>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -226,5 +237,17 @@
   <script src="tab-keluar.js"></script>
   <script src="tab-rekap.js"></script>
   <script src="tab-setting.js"></script>
+  <script>
+    (function () {
+      try {
+        var savedLogo = localStorage.getItem("eparkir_building_logo") || "";
+        if (!savedLogo) return;
+        var p = document.getElementById("cfgLogoPreview");
+        var h = document.getElementById("headerBrandLogo");
+        if (p) { p.src = savedLogo; p.classList.remove("hidden"); }
+        if (h) { h.src = savedLogo; h.classList.remove("hidden"); }
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>
