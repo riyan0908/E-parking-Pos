@@ -1,4 +1,19 @@
 (function () {
+  function showSettingNotice(title, message, asToast) {
+    if (asToast && typeof window.posToast === "function") {
+      window.posToast(String(message || ""));
+      return;
+    }
+    if (typeof window.posAlert === "function") {
+      window.posAlert({
+        title: title || "Pengaturan POS",
+        message: String(message || "")
+      });
+      return;
+    }
+    alert(String(message || ""));
+  }
+
   function ensureTariffEditor() {
     var container = document.getElementById("tariffEditor");
     if (!container) return;
@@ -80,7 +95,9 @@
     if (locEl) locEl.textContent = s.buildingName;
 
     window.refreshAllPosTabs();
-    if (showAlert) alert("Pengaturan POS & tarif gedung berhasil disimpan.");
+    if (showAlert) {
+      showSettingNotice("Pengaturan Tersimpan", "Pengaturan POS & tarif gedung berhasil disimpan.", true);
+    }
   };
 
   window.renderTabSetting = function renderTabSetting() {
