@@ -35,6 +35,8 @@
       streetAddress: "",
       footerNote: "Simpan tiket saat keluar",
       lostNote: "",
+      lostFee: 10000,
+      graceMinutes: 10,
       printerMode: "AUTO",
       paperWidth: 58,
       btFilter: "",
@@ -75,6 +77,35 @@
       dividerLine(w, "-")
     ];
     return lines.filter(Boolean).join("\n");
+  }
+
+  function buildDefaultPreviewText() {
+    const w = getReceiptWidth();
+    const s = readPrinterSettings();
+    const motorCfg = typeof window.getTariffConfig === "function"
+      ? window.getTariffConfig("MOTOR")
+      : { first: Number(s.motorFirstRate ?? s.rateMotor) || 3000, next: Number(s.motorNextRate) || 2000 };
+    const carCfg = typeof window.getTariffConfig === "function"
+      ? window.getTariffConfig("MOBIL")
+      : { first: Number(s.carFirstRate ?? s.rateMobil) || 5000, next: Number(s.carNextRate) || 3000 };
+    const graceMin = Math.max(0, Number(s.graceMinutes ?? 10));
+    const lostFee = Math.max(0, Number(s.lostFee ?? 10000));
+    const lostNote = String(s.lostNote || "").trim();
+    const footer = String(s.footerNote || "Simpan tiket saat keluar").trim();
+
+    const body = [
+      `Waktu     : ${safeShortDate(Date.now())}`,
+      `Printer   : ${s.printerMode || "AUTO"} | ${Number(s.paperWidth) === 80 ? 80 : 58}mm`,
+      `Grace     : ${graceMin} menit`,
+      `Motor 1j  : ${safeRupiah(motorCfg.first)} (+${safeRupiah(motorCfg.next)}/j)`,
+      `Mobil 1j  : ${safeRupiah(carCfg.first)} (+${safeRupiah(carCfg.next)}/j)`,
+      `Denda Hlg : ${safeRupiah(lostFee)}`,
+      lostNote ? `Ket. Denda: ${lostNote}` : "",
+      dividerLine(w, "-"),
+      centerLine(footer, w)
+    ].filter(Boolean).join("\n");
+
+    return `${buildMallHeader("PREVIEW STRUK & TARIF")}\n${body}`;
   }
 
   function buildEntryTicketText(ticket, isMember) {
@@ -187,25 +218,30 @@
     return false;
   }
 
+  function syncPreviewLogo() {
+    const logoImg = document.getElementById("previewLogoImg");
+    if (!logoImg) return;
+    let savedLogo = "";
+    try {
+      savedLogo = localStorage.getItem("eparkir_building_logo") || "";
+    } catch (_) {}
+    if (savedLogo) {
+      logoImg.src = savedLogo;
+      logoImg.classList.remove("hidden");
+    } else {
+      logoImg.removeAttribute("src");
+      logoImg.classList.add("hidden");
+    }
+  }
+
   function openPreviewModal(textOverride) {
-    const sample = textOverride || buildExitReceiptText(
-      {
-        code: "PRK-000123",
-        plate: "B 1234 XYZ",
-        type: "MOBIL",
-        isMember: false,
-        entryMs: Date.now() - 7200000,
-        exitMs: Date.now(),
-        payMethod: "TUNAI",
-        received: 20000,
-        change: 10000
-      },
-      { hours: 2, mins: 0, inGrace: false, lostFee: 0, total: 10000 }
-    );
-    currentPreviewText = sample;
+    const content = textOverride || buildDefaultPreviewText();
+    currentPreviewText = content;
+    syncPreviewLogo();
+
     const pre = document.getElementById("previewText");
     const modal = document.getElementById("previewModal");
-    if (pre) pre.textContent = sample;
+    if (pre) pre.textContent = content;
     if (modal) modal.classList.remove("hidden");
   }
 
