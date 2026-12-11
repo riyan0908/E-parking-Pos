@@ -48,6 +48,50 @@ function ensureFirebaseCompat() {
   }
 }
 
+async function triggerForgotPasswordFlow(btnEl) {
+  var emailInput =
+    document.getElementById("login-email") ||
+    document.querySelector('#login-form input[type="email"]');
+  var email = String(emailInput?.value || "").trim();
+
+  if (!email) {
+    notifyAuthInfo(
+      "Email Wajib Diisi",
+      "Masukkan alamat email akun terlebih dahulu sebelum menekan Lupa Password."
+    );
+    emailInput?.focus();
+    return;
+  }
+
+  if (!ensureFirebaseCompat()) {
+    notifyAuthInfo(
+      "Firebase Belum Siap",
+      "Firebase SDK belum termuat di WebView.\nDetail: " +
+        (window.__fbScriptErr || "window.firebase kosong")
+    );
+    return;
+  }
+
+  if (btnEl) btnEl.disabled = true;
+  try {
+    await __fbAuth.sendPasswordResetEmail(email);
+    notifyAuthInfo(
+      "Email Reset Terkirim",
+      "Tautan reset password telah dikirim ke " +
+        email +
+        ". Silakan cek kotak masuk atau folder Spam."
+    );
+  } catch (err) {
+    notifyAuthInfo(
+      "Gagal Kirim Reset",
+      "Tidak dapat mengirim email reset password: " +
+        (err && err.message ? err.message : String(err))
+    );
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
 function ensureForgotPasswordCompatButton() {
   var loginForm = document.getElementById("login-form");
   var btn =
@@ -70,62 +114,26 @@ function ensureForgotPasswordCompatButton() {
 
   if (btn) {
     btn.type = "button";
+    btn.disabled = false;
     btn.style.pointerEvents = "auto";
     btn.style.position = "relative";
-    btn.style.zIndex = "5";
+    btn.style.zIndex = "10";
+    btn.style.touchAction = "manipulation";
   }
 
   if (window.__forgotDelegationBound) return;
   window.__forgotDelegationBound = true;
 
   document.addEventListener("click", function (ev) {
-    var target = ev.target && ev.target.closest
-      ? ev.target.closest("#btn-forgot-password-compat, #btn-forgot-password")
-      : null;
+    var target =
+      ev.target && ev.target.closest
+        ? ev.target.closest("#btn-forgot-password-compat, #btn-forgot-password")
+        : null;
     if (!target) return;
 
     ev.preventDefault();
     ev.stopPropagation();
-
-    var email = (document.getElementById("login-email")?.value || "").trim();
-    if (!email) {
-      notifyAuthInfo(
-        "Email Wajib Diisi",
-        "Masukkan alamat email akun terlebih dahulu sebelum menekan Lupa Password."
-      );
-      return;
-    }
-
-    if (!ensureFirebaseCompat()) {
-      notifyAuthInfo(
-        "Firebase Belum Siap",
-        "Firebase SDK belum termuat di WebView.\nDetail: " +
-          (window.__fbScriptErr || "window.firebase kosong")
-      );
-      return;
-    }
-
-    target.disabled = true;
-    __fbAuth
-      .sendPasswordResetEmail(email)
-      .then(function () {
-        notifyAuthInfo(
-          "Email Reset Terkirim",
-          "Tautan reset password telah dikirim ke " +
-            email +
-            ". Cek kotak masuk atau folder Spam."
-        );
-      })
-      .catch(function (err) {
-        notifyAuthInfo(
-          "Gagal Kirim Reset",
-          "Tidak dapat mengirim email reset password: " +
-            (err && err.message ? err.message : String(err))
-        );
-      })
-      .finally(function () {
-        target.disabled = false;
-      });
+    triggerForgotPasswordFlow(target);
   });
 }
 
@@ -142,7 +150,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var name = (document.getElementById("reg-name")?.value || "").trim();
     var email = (document.getElementById("reg-email")?.value || "").trim();
     var password = document.getElementById("reg-password")?.value || "";
-    var plate = (document.getElementById("reg-plate")?.value || "").replace(/\s+/g, " ").trim().toUpperCase();
+    var plate = (document.getElementById("reg-plate")?.value || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toUpperCase();
     var phone = (document.getElementById("reg-phone")?.value || "").trim();
 
     if (!name || !email) {
@@ -154,7 +165,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!ensureFirebaseCompat()) {
       return notifyAuthInfo(
         "Firebase Belum Siap",
-        "Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong")
+        "Firebase SDK belum termuat di WebView.\nDetail: " +
+          (window.__fbScriptErr || "window.firebase kosong")
       );
     }
 
@@ -204,7 +216,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!ensureFirebaseCompat()) {
       return notifyAuthInfo(
         "Firebase Belum Siap",
-        "Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong")
+        "Firebase SDK belum termuat di WebView.\nDetail: " +
+          (window.__fbScriptErr || "window.firebase kosong")
       );
     }
 
@@ -223,7 +236,9 @@ document.addEventListener("DOMContentLoaded", function () {
         } catch (_) {}
         notifyAuthInfo(
           "Akun Belum Aktif",
-          'Akun berstatus "' + (profile.status || "pending") + '". Hubungi admin untuk mengaktifkan.'
+          'Akun berstatus "' +
+            (profile.status || "pending") +
+            '". Hubungi admin untuk mengaktifkan.'
         );
         return;
       }
@@ -232,7 +247,10 @@ document.addEventListener("DOMContentLoaded", function () {
       document.getElementById("app-view")?.classList.remove("hidden");
       var badge = document.getElementById("user-info-badge");
       if (badge) {
-        badge.textContent = (profile.name || profile.email) + " • " + String(profile.role || "member").toUpperCase();
+        badge.textContent =
+          (profile.name || profile.email) +
+          " • " +
+          String(profile.role || "member").toUpperCase();
       }
 
       if (typeof initPosOnce === "function") initPosOnce();
@@ -244,34 +262,57 @@ document.addEventListener("DOMContentLoaded", function () {
 
       if (profile.role === "admin") {
         document.getElementById("admin-panel")?.classList.remove("hidden");
-        __unsubscribeMembers = __fbDb.collection("users").orderBy("createdAt", "desc").onSnapshot(function (snap) {
-          var listEl = document.getElementById("members-list");
-          if (!listEl) return;
-          var rows = [];
-          snap.forEach(function (d) {
-            var m = d.data();
-            var uid = m.uid || d.id;
-            rows.push(
-              '<div class="ticket-row" style="margin-bottom:8px;">' +
-                '<div>' +
-                  '<div class="bold-md">' + (m.name || "-") + ' <span class="badge">' + (m.role || "member") + '</span></div>' +
-                  '<div class="muted-xs mono">' + (m.email || "-") + ' • Plat: ' + (m.plateNumber || "-") + ' • Status: <b>' + (m.status || "pending") + '</b></div>' +
-                '</div>' +
-                (m.role === "admin" ? '' :
-                  '<div class="row-gap">' +
-                    '<button type="button" onclick="updateMemberStatusCompat(\'' + uid + '\', \'active\')" class="btn btn-primary btn-sm">Aktifkan</button>' +
-                    '<button type="button" onclick="updateMemberStatusCompat(\'' + uid + '\', \'suspended\')" class="btn btn-danger btn-sm">Suspend</button>' +
-                  '</div>') +
-              '</div>'
-            );
+        __unsubscribeMembers = __fbDb
+          .collection("users")
+          .orderBy("createdAt", "desc")
+          .onSnapshot(function (snap) {
+            var listEl = document.getElementById("members-list");
+            if (!listEl) return;
+            var rows = [];
+            snap.forEach(function (d) {
+              var m = d.data();
+              var uid = m.uid || d.id;
+              rows.push(
+                '<div class="ticket-row" style="margin-bottom:8px;">' +
+                  '<div>' +
+                    '<div class="bold-md">' +
+                      (m.name || "-") +
+                      ' <span class="badge">' +
+                      (m.role || "member") +
+                      "</span></div>" +
+                    '<div class="muted-xs mono">' +
+                      (m.email || "-") +
+                      " • Plat: " +
+                      (m.plateNumber || "-") +
+                      " • Status: <b>" +
+                      (m.status || "pending") +
+                      "</b></div>" +
+                  "</div>" +
+                  (m.role === "admin"
+                    ? ""
+                    : '<div class="row-gap">' +
+                        '<button type="button" onclick="updateMemberStatusCompat(\'' +
+                        uid +
+                        '\', \'active\')" class="btn btn-primary btn-sm">Aktifkan</button>' +
+                        '<button type="button" onclick="updateMemberStatusCompat(\'' +
+                        uid +
+                        '\', \'suspended\')" class="btn btn-danger btn-sm">Suspend</button>' +
+                      "</div>") +
+                "</div>"
+              );
+            });
+            listEl.innerHTML = rows.length
+              ? rows.join("")
+              : '<div class="muted-xs">Belum ada anggota terdaftar.</div>';
           });
-          listEl.innerHTML = rows.length ? rows.join("") : '<div class="muted-xs">Belum ada anggota terdaftar.</div>';
-        });
       } else {
         document.getElementById("admin-panel")?.classList.add("hidden");
       }
     } catch (err) {
-      notifyAuthInfo("Login Gagal", "Login gagal: " + (err && err.message ? err.message : String(err)));
+      notifyAuthInfo(
+        "Login Gagal",
+        "Login gagal: " + (err && err.message ? err.message : String(err))
+      );
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -301,8 +342,15 @@ window.updateMemberStatusCompat = async function (uid, nextStatus) {
       status: nextStatus,
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
     });
-    notifyAuthInfo("Status Diperbarui", 'Status anggota diubah menjadi "' + nextStatus + '".', true);
+    notifyAuthInfo(
+      "Status Diperbarui",
+      'Status anggota diubah menjadi "' + nextStatus + '".',
+      true
+    );
   } catch (err) {
-    notifyAuthInfo("Gagal Memperbarui", "Gagal memperbarui status: " + (err && err.message ? err.message : err));
+    notifyAuthInfo(
+      "Gagal Memperbarui",
+      "Gagal memperbarui status: " + (err && err.message ? err.message : err)
+    );
   }
 };
