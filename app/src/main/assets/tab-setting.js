@@ -59,6 +59,9 @@
   window.saveSettingsFromForm = function saveSettingsFromForm(showAlert) {
     ensureTariffEditor();
     var store = window.getPosStore();
+    if (!store.settings || typeof store.settings !== "object") {
+      store.settings = {};
+    }
     var s = store.settings;
 
     s.appTitle = (document.getElementById("cfgAppTitle")?.value || "").trim() || "E-PARKIR POS";
@@ -85,6 +88,18 @@
     s.rateMotor = motorFirst;
     s.rateMobil = carFirst;
 
+    if (!s.tariffs || typeof s.tariffs !== "object") {
+      s.tariffs = {};
+    }
+    s.tariffs.MOTOR = Object.assign({}, s.tariffs.MOTOR || { label: "Motor", maxDaily: 15000 }, {
+      first: motorFirst,
+      next: motorNext
+    });
+    s.tariffs.MOBIL = Object.assign({}, s.tariffs.MOBIL || { label: "Mobil", maxDaily: 35000 }, {
+      first: carFirst,
+      next: carNext
+    });
+
     s.members = (document.getElementById("cfgMembers")?.value || "").trim();
 
     window.savePosStore(store);
@@ -94,7 +109,9 @@
     if (brandEl) brandEl.textContent = s.appTitle;
     if (locEl) locEl.textContent = s.buildingName;
 
-    window.refreshAllPosTabs();
+    if (typeof window.refreshAllPosTabs === "function") {
+      window.refreshAllPosTabs();
+    }
     if (showAlert) {
       showSettingNotice("Pengaturan Tersimpan", "Pengaturan POS & tarif gedung berhasil disimpan.", true);
     }
@@ -102,12 +119,16 @@
 
   window.renderTabSetting = function renderTabSetting() {
     ensureTariffEditor();
-    var s = window.getPosStore().settings;
+    var store = typeof window.getPosStore === "function" ? window.getPosStore() : { settings: {} };
+    var s = store.settings || {};
 
-    var defaultMotorFirst = s.motorFirstRate ?? s.rateMotor ?? 3000;
-    var defaultMotorNext = s.motorNextRate ?? s.rateMotor ?? 2000;
-    var defaultCarFirst = s.carFirstRate ?? s.rateMobil ?? 5000;
-    var defaultCarNext = s.carNextRate ?? s.rateMobil ?? 3000;
+    var motorCfg = typeof window.getTariffConfig === "function" ? window.getTariffConfig("MOTOR") : null;
+    var carCfg = typeof window.getTariffConfig === "function" ? window.getTariffConfig("MOBIL") : null;
+
+    var defaultMotorFirst = s.motorFirstRate ?? s.rateMotor ?? (motorCfg ? motorCfg.first : 3000);
+    var defaultMotorNext = s.motorNextRate ?? (motorCfg ? motorCfg.next : 2000);
+    var defaultCarFirst = s.carFirstRate ?? s.rateMobil ?? (carCfg ? carCfg.first : 5000);
+    var defaultCarNext = s.carNextRate ?? (carCfg ? carCfg.next : 3000);
 
     var map = [
       ["cfgAppTitle", s.appTitle || ""],
@@ -115,7 +136,7 @@
       ["cfgStreetAddress", s.streetAddress || ""],
       ["cfgFooterNote", s.footerNote || ""],
       ["cfgPrinterMode", s.printerMode || "AUTO"],
-      ["cfgPaperWidth", s.paperWidth || "58"],
+      ["cfgPaperWidth", String(s.paperWidth || "58")],
       ["cfgBtFilter", s.btFilter || ""],
       ["cfgGraceMinutes", String(s.graceMinutes ?? 10)],
       ["cfgLostFee", String(s.lostFee ?? 10000)],
@@ -135,7 +156,7 @@
     });
 
     var cutEl = document.getElementById("cfgAutoCut");
-    if (cutEl) cutEl.checked = Boolean(s.autoCut);
+    if (cutEl) cutEl.checked = s.autoCut !== false;
 
     var brandEl = document.getElementById("headerBrandTitle");
     var locEl = document.getElementById("headerLocationSub");
