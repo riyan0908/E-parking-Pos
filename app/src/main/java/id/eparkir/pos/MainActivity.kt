@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var usbManager: UsbManager
     private var pendingUsbBytes: ByteArray? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var isUsbReceiverRegistered = false
     private val actionUsbPermission = "id.eparkir.pos.USB_PERMISSION"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
@@ -95,12 +96,15 @@ class MainActivity : AppCompatActivity() {
 
         requestRuntimePermissions()
 
-        val filter = IntentFilter(actionUsbPermission)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(usbReceiver, filter)
+        if (!isUsbReceiverRegistered) {
+            val filter = IntentFilter(actionUsbPermission)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(usbReceiver, filter)
+            }
+            isUsbReceiverRegistered = true
         }
 
         webView = WebView(this).apply {
@@ -315,7 +319,12 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
-        unregisterReceiver(usbReceiver)
+        if (isUsbReceiverRegistered) {
+            try {
+                unregisterReceiver(usbReceiver)
+            } catch (_: IllegalArgumentException) {}
+            isUsbReceiverRegistered = false
+        }
         super.onDestroy()
     }
 }
