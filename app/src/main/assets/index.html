@@ -8,301 +8,376 @@
 </head>
 <body class="theme-light">
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div>
-        <div id="headerBrandTitle" class="brand">E-PARKIR POS</div>
-        <div id="headerLocationSub" class="muted-xs">Gedung / Area Parkir</div>
-        <div id="clockDisplay" class="clock mono">--:--:--</div>
-      </div>
-      <div class="topbar-actions">
-        <span id="printerStatusBadge" class="status-pill">Printer: Siap</span>
-        <button type="button" onclick="testPrint()" class="btn btn-accent btn-sm">Test Cetak</button>
-        <button type="button" onclick="toggleTheme()" class="btn btn-ghost btn-sm" id="themeBtn">Gelap</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">Sedang Parkir</div>
-        <div id="kpiActive" class="kpi-value mono">0</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Selesai Shift</div>
-        <div id="kpiDone" class="kpi-value mono success-text">0</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Pendapatan</div>
-        <div id="kpiRevenue" class="kpi-value mono accent-text">Rp 0</div>
-      </div>
-    </section>
-
-    <!-- VIEW 1: MASUK -->
-    <section id="view-masuk" class="view">
-      <div class="card">
-        <div class="card-header">
-          <h2>Tiket Masuk</h2>
-          <span class="sub-tag">Entry</span>
+  <!-- GERBANG LOGIN & DAFTAR ANGGOTA -->
+  <section id="auth-view" class="container" style="max-width:480px;padding-top:24px;">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="brand">E-PARKIR POS</div>
+          <div class="muted-xs">Masuk atau Daftar Akun Anggota</div>
         </div>
+        <span class="sub-tag">Firebase</span>
+      </div>
 
+      <div id="auth-status-msg" class="muted-xs" style="margin-bottom:12px;color:var(--accent);"></div>
+
+      <form id="login-form" class="stack-sm">
+        <div class="card-subheader" style="margin-top:0;">Login</div>
         <div class="field">
-          <label for="inPlate">Nomor Polisi / Plat</label>
-          <input id="inPlate" type="text" placeholder="Contoh: B 1234 XYZ" class="input upper mono" />
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" required placeholder="operator@email.com" class="input" />
         </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" required placeholder="Minimal 6 karakter" class="input" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg">Masuk</button>
+      </form>
 
+      <hr style="margin:18px 0;opacity:0.2;" />
+
+      <form id="register-form" class="stack-sm">
+        <div class="card-subheader" style="margin-top:0;">Daftar Anggota Baru</div>
+        <div class="field">
+          <label for="reg-name">Nama Lengkap</label>
+          <input id="reg-name" type="text" required placeholder="Nama anggota" class="input" />
+        </div>
+        <div class="field">
+          <label for="reg-email">Email</label>
+          <input id="reg-email" type="email" required placeholder="anggota@email.com" class="input" />
+        </div>
+        <div class="field">
+          <label for="reg-password">Password</label>
+          <input id="reg-password" type="password" required minlength="6" placeholder="Minimal 6 karakter" class="input" />
+        </div>
         <div class="grid-2">
           <div class="field">
-            <label for="inType">Jenis Kendaraan</label>
-            <select id="inType" class="input"></select>
+            <label for="reg-plate">Plat Kendaraan (Opsional)</label>
+            <input id="reg-plate" type="text" placeholder="B 1234 XYZ" class="input upper mono" />
           </div>
           <div class="field">
-            <label for="inTimeMode">Mode Jam Masuk</label>
-            <select id="inTimeMode" class="input" onchange="toggleEntryTimeInput()">
-              <option value="auto">Otomatis (Saat Ini)</option>
-              <option value="manual">Input Manual</option>
-            </select>
+            <label for="reg-phone">No. HP (Opsional)</label>
+            <input id="reg-phone" type="text" placeholder="08..." class="input mono" />
           </div>
         </div>
+        <button type="submit" class="btn btn-accent btn-lg">Daftar Anggota</button>
+      </form>
+    </div>
+  </section>
 
-        <div id="inManualBox" class="field hidden">
-          <label for="inManualDt">Waktu Masuk Manual</label>
-          <input id="inManualDt" type="datetime-local" class="input mono" />
+  <!-- APLIKASI UTAMA POS -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <div id="headerBrandTitle" class="brand">E-PARKIR POS</div>
+          <div id="headerLocationSub" class="muted-xs">Gedung / Area Parkir</div>
+          <div id="clockDisplay" class="clock mono">--:--:--</div>
         </div>
-
-        <div class="field">
-          <label for="inNote">Catatan (Opsional)</label>
-          <input id="inNote" type="text" placeholder="Contoh: Helm di jok / Box" class="input" />
+        <div class="topbar-actions">
+          <span id="user-info-badge" class="status-pill">User</span>
+          <span id="printerStatusBadge" class="status-pill">Printer: Siap</span>
+          <button type="button" onclick="testPrint()" class="btn btn-accent btn-sm">Test Cetak</button>
+          <button type="button" onclick="toggleTheme()" class="btn btn-ghost btn-sm" id="themeBtn">Gelap</button>
+          <button type="button" id="logout-btn" class="btn btn-danger btn-sm">Keluar</button>
         </div>
-
-        <button type="button" onclick="handleTicketIn()" class="btn btn-primary btn-lg">
-          Simpan &amp; Cetak Tiket Masuk
-        </button>
       </div>
-    </section>
+    </header>
 
-    <!-- VIEW 2: KELUAR & AKTIF -->
-    <section id="view-keluar" class="view hidden">
-      <div id="checkoutPanel" class="card card-highlight hidden">
+    <main class="container">
+      <!-- NOTIFIKASI & PANEL KELOLA ANGGOTA (KHUSUS ADMIN) -->
+      <section id="admin-panel" class="card card-highlight hidden" style="margin-bottom:14px;">
         <div class="card-header">
           <div>
-            <div class="muted-xs">Proses Keluar</div>
-            <div id="coCode" class="mono bold-md">-</div>
+            <h2>Panel Admin Anggota</h2>
+            <div class="muted-xs">Pantau pendaftaran baru &amp; atur status akun anggota</div>
           </div>
-          <button type="button" onclick="closeCheckout()" class="btn btn-ghost btn-sm">Tutup</button>
+          <span class="sub-tag">Admin</span>
         </div>
+        <div id="admin-notif-banner" class="info-strip hidden" style="margin-bottom:10px;color:var(--accent);"></div>
+        <div id="members-list" class="stack-sm"></div>
+      </section>
 
-        <div class="grid-2">
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Sedang Parkir</div>
+          <div id="kpiActive" class="kpi-value mono">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Selesai Shift</div>
+          <div id="kpiDone" class="kpi-value mono success-text">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Pendapatan</div>
+          <div id="kpiRevenue" class="kpi-value mono accent-text">Rp 0</div>
+        </div>
+      </section>
+
+      <!-- VIEW 1: MASUK -->
+      <section id="view-masuk" class="view">
+        <div class="card">
+          <div class="card-header">
+            <h2>Tiket Masuk</h2>
+            <span class="sub-tag">Entry</span>
+          </div>
+
           <div class="field">
-            <label for="coPlate">Nomor Polisi</label>
-            <input id="coPlate" type="text" class="input upper mono" />
+            <label for="inPlate">Nomor Polisi / Plat</label>
+            <input id="inPlate" type="text" placeholder="Contoh: B 1234 XYZ" class="input upper mono" />
           </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="inType">Jenis Kendaraan</label>
+              <select id="inType" class="input"></select>
+            </div>
+            <div class="field">
+              <label for="inTimeMode">Mode Jam Masuk</label>
+              <select id="inTimeMode" class="input" onchange="toggleEntryTimeInput()">
+                <option value="auto">Otomatis (Saat Ini)</option>
+                <option value="manual">Input Manual</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="inManualBox" class="field hidden">
+            <label for="inManualDt">Waktu Masuk Manual</label>
+            <input id="inManualDt" type="datetime-local" class="input mono" />
+          </div>
+
           <div class="field">
-            <label for="coType">Jenis Kendaraan</label>
-            <select id="coType" class="input" onchange="recalculateCheckout()"></select>
+            <label for="inNote">Catatan (Opsional)</label>
+            <input id="inNote" type="text" placeholder="Contoh: Helm di jok / Box" class="input" />
           </div>
+
+          <button type="button" onclick="handleTicketIn()" class="btn btn-primary btn-lg">
+            Simpan &amp; Cetak Tiket Masuk
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 2: KELUAR & AKTIF -->
+      <section id="view-keluar" class="view hidden">
+        <div id="checkoutPanel" class="card card-highlight hidden">
+          <div class="card-header">
+            <div>
+              <div class="muted-xs">Proses Keluar</div>
+              <div id="coCode" class="mono bold-md">-</div>
+            </div>
+            <button type="button" onclick="closeCheckout()" class="btn btn-ghost btn-sm">Tutup</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="coPlate">Nomor Polisi</label>
+              <input id="coPlate" type="text" class="input upper mono" />
+            </div>
+            <div class="field">
+              <label for="coType">Jenis Kendaraan</label>
+              <select id="coType" class="input" onchange="recalculateCheckout()"></select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="coEntryDt">Jam Masuk</label>
+              <input id="coEntryDt" type="datetime-local" class="input mono" onchange="recalculateCheckout()" />
+            </div>
+            <div class="field">
+              <label for="coExitDt">Jam Keluar</label>
+              <input id="coExitDt" type="datetime-local" class="input mono" onchange="recalculateCheckout()" />
+            </div>
+          </div>
+
+          <div class="info-strip">
+            <label class="checkbox-row">
+              <input id="coLost" type="checkbox" onchange="recalculateCheckout()" />
+              <span>Tiket Hilang</span>
+            </label>
+            <span id="coDuration" class="mono bold-sm">Durasi: 0j 0m</span>
+          </div>
+
+          <div class="total-banner">
+            <span>Total Tagihan</span>
+            <span id="coTotal" class="mono total-amount">Rp 0</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="coPayMethod">Metode Bayar</label>
+              <select id="coPayMethod" class="input" onchange="recalculateCheckout()">
+                <option value="TUNAI">Tunai</option>
+                <option value="QRIS">QRIS</option>
+                <option value="E-MONEY">E-Money</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="coReceived">Uang Diterima (Rp)</label>
+              <input id="coReceived" type="number" class="input mono" oninput="recalculateCheckout()" />
+            </div>
+          </div>
+
+          <div class="change-row">
+            <span>Kembalian</span>
+            <span id="coChange" class="mono bold-md">Rp 0</span>
+          </div>
+
+          <button type="button" onclick="handleCheckout()" class="btn btn-accent btn-lg">
+            Bayar &amp; Cetak Struk
+          </button>
         </div>
 
-        <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Kendaraan Aktif</h2>
+            <input id="searchPlate" type="text" placeholder="Cari plat / tiket..." class="input search-input upper mono" oninput="renderActiveTickets()" />
+          </div>
+          <div id="activeTicketList" class="stack-sm"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: REKAP -->
+      <section id="view-rekap" class="view hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2>Rekap Shift</h2>
+            <div class="row-gap">
+              <button type="button" onclick="exportCsv()" class="btn btn-ghost btn-sm">CSV</button>
+              <button type="button" onclick="exportJsonBackup()" class="btn btn-ghost btn-sm">Backup</button>
+              <button type="button" onclick="resetShiftConfirm()" class="btn btn-danger btn-sm">Tutup Shift</button>
+            </div>
+          </div>
+
+          <div id="breakdownList" class="breakdown-grid"></div>
+
+          <div class="card-subheader">Riwayat Transaksi</div>
+          <div id="historyList" class="stack-sm"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: PENGATURAN -->
+      <section id="view-pengaturan" class="view hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2>Judul &amp; Lokasi Parkir</h2>
+            <span class="sub-tag">Struk</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="cfgAppTitle">Judul Struk / Sistem</label>
+              <input id="cfgAppTitle" type="text" placeholder="E-PARKIR POS" class="input" onchange="saveSettingsFromForm()" />
+            </div>
+            <div class="field">
+              <label for="cfgBuildingName">Nama Gedung / Area</label>
+              <input id="cfgBuildingName" type="text" placeholder="Gedung / Mall / Area" class="input" onchange="saveSettingsFromForm()" />
+            </div>
+          </div>
+
           <div class="field">
-            <label for="coEntryDt">Jam Masuk</label>
-            <input id="coEntryDt" type="datetime-local" class="input mono" onchange="recalculateCheckout()" />
+            <label for="cfgStreetAddress">Alamat Jalan</label>
+            <input id="cfgStreetAddress" type="text" placeholder="Jl. ... No. ..." class="input" onchange="saveSettingsFromForm()" />
           </div>
+
           <div class="field">
-            <label for="coExitDt">Jam Keluar</label>
-            <input id="coExitDt" type="datetime-local" class="input mono" onchange="recalculateCheckout()" />
+            <label for="cfgFooterNote">Catatan Kaki Struk</label>
+            <input id="cfgFooterNote" type="text" placeholder="Simpan tiket saat keluar" class="input" onchange="saveSettingsFromForm()" />
           </div>
         </div>
 
-        <div class="info-strip">
-          <label class="checkbox-row">
-            <input id="coLost" type="checkbox" onchange="recalculateCheckout()" />
-            <span>Tiket Hilang</span>
-          </label>
-          <span id="coDuration" class="mono bold-sm">Durasi: 0j 0m</span>
-        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2>Printer &amp; Aturan Tarif</h2>
+            <span class="sub-tag">ESC/POS</span>
+          </div>
 
-        <div class="total-banner">
-          <span>Total Tagihan</span>
-          <span id="coTotal" class="mono total-amount">Rp 0</span>
-        </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="cfgPrinterMode">Jalur Cetak</label>
+              <select id="cfgPrinterMode" class="input" onchange="saveSettingsFromForm()">
+                <option value="AUTO">Otomatis (USB/BT/RawBT)</option>
+                <option value="USB">USB OTG</option>
+                <option value="BT">Bluetooth</option>
+                <option value="RAWBT">RawBT</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfgPaperWidth">Ukuran Kertas</label>
+              <select id="cfgPaperWidth" class="input" onchange="saveSettingsFromForm()">
+                <option value="58">58 mm</option>
+                <option value="80">80 mm</option>
+              </select>
+            </div>
+          </div>
 
-        <div class="grid-2">
+          <div class="grid-2">
+            <div class="field">
+              <label for="cfgBtFilter">Filter Nama Bluetooth</label>
+              <input id="cfgBtFilter" type="text" placeholder="Opsional" class="input" onchange="saveSettingsFromForm()" />
+            </div>
+            <div class="field">
+              <label for="cfgGraceMinutes">Masa Tenggang (Menit)</label>
+              <input id="cfgGraceMinutes" type="number" min="0" class="input mono" onchange="saveSettingsFromForm()" />
+            </div>
+          </div>
+
+          <div class="info-strip">
+            <label class="checkbox-row">
+              <input id="cfgAutoCut" type="checkbox" onchange="saveSettingsFromForm()" />
+              <span>Auto-Cut Kertas</span>
+            </label>
+            <button type="button" onclick="openPreviewModal()" class="btn btn-ghost btn-sm">Preview Struk</button>
+          </div>
+
           <div class="field">
-            <label for="coPayMethod">Metode Bayar</label>
-            <select id="coPayMethod" class="input" onchange="recalculateCheckout()">
-              <option value="TUNAI">Tunai</option>
-              <option value="QRIS">QRIS</option>
-              <option value="E-MONEY">E-Money</option>
-            </select>
+            <label for="cfgLostFee">Denda Tiket Hilang (Rp)</label>
+            <input id="cfgLostFee" type="number" class="input mono" onchange="saveSettingsFromForm()" />
           </div>
+
+          <div id="tariffEditor" class="stack-sm"></div>
+
           <div class="field">
-            <label for="coReceived">Uang Diterima (Rp)</label>
-            <input id="coReceived" type="number" class="input mono" oninput="recalculateCheckout()" />
+            <label for="cfgMembers">Plat Member (Pisahkan koma)</label>
+            <textarea id="cfgMembers" rows="2" placeholder="B 1111 AAA, B 2222 BBB" class="input upper mono" onchange="saveSettingsFromForm()"></textarea>
           </div>
+
+          <button type="button" onclick="saveSettingsFromForm(true)" class="btn btn-primary">
+            Simpan Pengaturan
+          </button>
         </div>
+      </section>
+    </main>
 
-        <div class="change-row">
-          <span>Kembalian</span>
-          <span id="coChange" class="mono bold-md">Rp 0</span>
-        </div>
-
-        <button type="button" onclick="handleCheckout()" class="btn btn-accent btn-lg">
-          Bayar &amp; Cetak Struk
-        </button>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2>Kendaraan Aktif</h2>
-          <input id="searchPlate" type="text" placeholder="Cari plat / tiket..." class="input search-input upper mono" oninput="renderActiveTickets()" />
-        </div>
-        <div id="activeTicketList" class="stack-sm"></div>
-      </div>
-    </section>
-
-    <!-- VIEW 3: REKAP -->
-    <section id="view-rekap" class="view hidden">
-      <div class="card">
-        <div class="card-header">
-          <h2>Rekap Shift</h2>
-          <div class="row-gap">
-            <button type="button" onclick="exportCsv()" class="btn btn-ghost btn-sm">CSV</button>
-            <button type="button" onclick="exportJsonBackup()" class="btn btn-ghost btn-sm">Backup</button>
-            <button type="button" onclick="resetShiftConfirm()" class="btn btn-danger btn-sm">Tutup Shift</button>
-          </div>
-        </div>
-
-        <div id="breakdownList" class="breakdown-grid"></div>
-
-        <div class="card-subheader">Riwayat Transaksi</div>
-        <div id="historyList" class="stack-sm"></div>
-      </div>
-    </section>
-
-    <!-- VIEW 4: PENGATURAN -->
-    <section id="view-pengaturan" class="view hidden">
-      <div class="card">
-        <div class="card-header">
-          <h2>Judul &amp; Lokasi Parkir</h2>
-          <span class="sub-tag">Struk</span>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="cfgAppTitle">Judul Struk / Sistem</label>
-            <input id="cfgAppTitle" type="text" placeholder="E-PARKIR POS" class="input" onchange="saveSettingsFromForm()" />
-          </div>
-          <div class="field">
-            <label for="cfgBuildingName">Nama Gedung / Area</label>
-            <input id="cfgBuildingName" type="text" placeholder="Gedung / Mall / Area" class="input" onchange="saveSettingsFromForm()" />
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="cfgStreetAddress">Alamat Jalan</label>
-          <input id="cfgStreetAddress" type="text" placeholder="Jl. ... No. ..." class="input" onchange="saveSettingsFromForm()" />
-        </div>
-
-        <div class="field">
-          <label for="cfgFooterNote">Catatan Kaki Struk</label>
-          <input id="cfgFooterNote" type="text" placeholder="Simpan tiket saat keluar" class="input" onchange="saveSettingsFromForm()" />
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2>Printer &amp; Aturan Tarif</h2>
-          <span class="sub-tag">ESC/POS</span>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="cfgPrinterMode">Jalur Cetak</label>
-            <select id="cfgPrinterMode" class="input" onchange="saveSettingsFromForm()">
-              <option value="AUTO">Otomatis (USB/BT/RawBT)</option>
-              <option value="USB">USB OTG</option>
-              <option value="BT">Bluetooth</option>
-              <option value="RAWBT">RawBT</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="cfgPaperWidth">Ukuran Kertas</label>
-            <select id="cfgPaperWidth" class="input" onchange="saveSettingsFromForm()">
-              <option value="58">58 mm</option>
-              <option value="80">80 mm</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="cfgBtFilter">Filter Nama Bluetooth</label>
-            <input id="cfgBtFilter" type="text" placeholder="Opsional" class="input" onchange="saveSettingsFromForm()" />
-          </div>
-          <div class="field">
-            <label for="cfgGraceMinutes">Masa Tenggang (Menit)</label>
-            <input id="cfgGraceMinutes" type="number" min="0" class="input mono" onchange="saveSettingsFromForm()" />
-          </div>
-        </div>
-
-        <div class="info-strip">
-          <label class="checkbox-row">
-            <input id="cfgAutoCut" type="checkbox" onchange="saveSettingsFromForm()" />
-            <span>Auto-Cut Kertas</span>
-          </label>
-          <button type="button" onclick="openPreviewModal()" class="btn btn-ghost btn-sm">Preview Struk</button>
-        </div>
-
-        <div class="field">
-          <label for="cfgLostFee">Denda Tiket Hilang (Rp)</label>
-          <input id="cfgLostFee" type="number" class="input mono" onchange="saveSettingsFromForm()" />
-        </div>
-
-        <div id="tariffEditor" class="stack-sm"></div>
-
-        <div class="field">
-          <label for="cfgMembers">Plat Member (Pisahkan koma)</label>
-          <textarea id="cfgMembers" rows="2" placeholder="B 1111 AAA, B 2222 BBB" class="input upper mono" onchange="saveSettingsFromForm()"></textarea>
-        </div>
-
-        <button type="button" onclick="saveSettingsFromForm(true)" class="btn btn-primary">
-          Simpan Pengaturan
-        </button>
-      </div>
-    </section>
-  </main>
-
-  <nav class="bottom-nav">
-    <button type="button" id="nav-masuk" class="nav-item active" onclick="switchView('masuk')">
-      <span>Masuk</span>
-    </button>
-    <button type="button" id="nav-keluar" class="nav-item" onclick="switchView('keluar')">
-      <span>Keluar</span>
-    </button>
-    <button type="button" id="nav-rekap" class="nav-item" onclick="switchView('rekap')">
-      <span>Rekap</span>
-    </button>
-    <button type="button" id="nav-pengaturan" class="nav-item" onclick="switchView('pengaturan')">
-      <span>Setting</span>
-    </button>
-  </nav>
-
-  <div id="previewModal" class="modal hidden" onclick="closePreviewModal(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
-      <div class="card-header">
-        <h3>Preview Struk</h3>
-        <button type="button" onclick="closePreviewModal()" class="btn btn-ghost btn-sm">Tutup</button>
-      </div>
-      <pre id="previewText" class="receipt-preview mono"></pre>
-      <button type="button" onclick="sendCurrentPreviewToPrinter()" class="btn btn-accent">
-        Cetak Sekarang
+    <nav class="bottom-nav">
+      <button type="button" id="nav-masuk" class="nav-item active" onclick="switchView('masuk')">
+        <span>Masuk</span>
       </button>
+      <button type="button" id="nav-keluar" class="nav-item" onclick="switchView('keluar')">
+        <span>Keluar</span>
+      </button>
+      <button type="button" id="nav-rekap" class="nav-item" onclick="switchView('rekap')">
+        <span>Rekap</span>
+      </button>
+      <button type="button" id="nav-pengaturan" class="nav-item" onclick="switchView('pengaturan')">
+        <span>Setting</span>
+      </button>
+    </nav>
+
+    <div id="previewModal" class="modal hidden" onclick="closePreviewModal(event)">
+      <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="card-header">
+          <h3>Preview Struk</h3>
+          <button type="button" onclick="closePreviewModal()" class="btn btn-ghost btn-sm">Tutup</button>
+        </div>
+        <pre id="previewText" class="receipt-preview mono"></pre>
+        <button type="button" onclick="sendCurrentPreviewToPrinter()" class="btn btn-accent">
+          Cetak Sekarang
+        </button>
+      </div>
     </div>
   </div>
 
   <script src="printer.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
