@@ -11,7 +11,7 @@ class SplashActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val splashDelayMs = 1000L
 
-    private val nextRunnable = Runnable {
+    private val nextRunnable: Runnable = Runnable {
         if (!isFinishing && !isDestroyed) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
