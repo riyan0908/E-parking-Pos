@@ -43,7 +43,8 @@
     var hoursPart = Math.floor(totalMinutes / 60);
     var minsPart = totalMinutes % 60;
 
-    var graceMs = Math.max(0, Number(settings.graceMinutes) || 0) * 60000;
+    var graceMinutes = Math.max(0, Number(settings.graceMinutes) || 0);
+    var graceMs = graceMinutes * 60000;
     var selectedType = document.getElementById("coType")?.value || ticket.vehicleType || "MOBIL";
     var isMotor = String(selectedType).toUpperCase() === "MOTOR";
 
@@ -55,8 +56,9 @@
       : (Number(settings.carNextRate ?? settings.rateMobil) || 3000);
     var lostFee = Number(settings.lostFee) || 0;
 
+    var inGrace = diffMs <= graceMs && !isLost;
     var parkingFee = 0;
-    if (diffMs <= graceMs && !isLost) {
+    if (inGrace) {
       parkingFee = 0;
     } else {
       var billableHours = Math.max(1, Math.ceil(diffMs / 3600000));
@@ -71,7 +73,9 @@
       endTs: times.endTs,
       hoursPart: hoursPart,
       minsPart: minsPart,
+      inGrace: inGrace,
       isLost: isLost,
+      lostFee: isLost ? lostFee : 0,
       lostNote: settings.lostNote || "",
       fee: totalFee
     };
@@ -97,6 +101,51 @@
     } else {
       noteEl.textContent = "";
       noteEl.classList.add("hidden");
+    }
+  }
+
+  function openExitReceiptPopup(completed, bill) {
+    var payload = {
+      code: completed.code || completed.id,
+      plate: completed.plate,
+      type: completed.type || completed.vehicleType || "MOBIL",
+      isMember: Boolean(completed.isMember),
+      entryMs: completed.entryMs || completed.entryAt,
+      exitMs: completed.exitMs || completed.exitAt,
+      payMethod: completed.payMethod || "TUNAI",
+      received: completed.received ?? completed.fee ?? 0,
+      change: completed.change ?? 0,
+      lostNote: completed.lostNote || ""
+    };
+
+    var calcPayload = {
+      hours: bill.hoursPart || 0,
+      mins: bill.minsPart || 0,
+      inGrace: Boolean(bill.inGrace),
+      lostFee: Number(bill.lostFee) || 0,
+      total: Number(completed.fee) || 0
+    };
+
+    var receiptText = typeof window.buildExitReceiptText === "function"
+      ? window.buildExitReceiptText(payload, calcPayload)
+      : [
+          "STRUK PEMBAYARAN PARKIR",
+          "No. Struk : " + payload.code,
+          "Plat No.  : " + payload.plate,
+          "Kendaraan : " + payload.type,
+          "Durasi    : " + calcPayload.hours + "j " + calcPayload.mins + "m",
+          "TOTAL     : " + window.formatRupiah(calcPayload.total),
+          "Bayar     : " + payload.payMethod + " (" + window.formatRupiah(payload.received) + ")",
+          "Kembali   : " + window.formatRupiah(payload.change)
+        ].join("\n");
+
+    if (typeof window.openPreviewModal === "function") {
+      window.openPreviewModal(receiptText);
+      return;
+    }
+
+    if (typeof window.sendToNativePrinter === "function") {
+      window.sendToNativePrinter(receiptText);
     }
   }
 
@@ -172,32 +221,39 @@
     var bill = computeBill(ticket, store.settings);
     var payMethod = document.getElementById("coPayMethod")?.value || "TUNAI";
     var rawReceived = document.getElementById("coReceived")?.value;
-    var receivedVal = Number(rawReceived) || 0;
+    var receivedVal = rawReceived === "" || rawReceived == null ? bill.fee : (Number(rawReceived) || 0);
 
-    if (payMethod === "TUNAI" && rawReceived !== "" && receivedVal < bill.fee) {
+    if (payMethod === "TUNAI" && rawReceived !== "" && Number(rawReceived) < bill.fee) {
       window.posAlert({
         title: "Uang Kurang",
-        message: "Uang diterima (" + window.formatRupiah(receivedVal) + ") masih kurang dari tagihan (" + window.formatRupiah(bill.fee) + ")."
+        message: "Uang diterima (" + window.formatRupiah(Number(rawReceived) || 0) + ") masih kurang dari tagihan (" + window.formatRupiah(bill.fee) + ")."
       });
       return;
     }
 
     var updatedPlate = (document.getElementById("coPlate")?.value || ticket.plate || "").trim().toUpperCase();
     var updatedType = document.getElementById("coType")?.value || ticket.vehicleType || "MOBIL";
+    var computedChange = payMethod === "TUNAI" ? Math.max(0, receivedVal - bill.fee) : 0;
 
     store.activeTickets.splice(idx, 1);
     var completed = Object.assign({}, ticket, {
+      code: ticket.code || ticket.id,
       plate: updatedPlate,
       vehicleType: updatedType,
+      type: updatedType,
       payMethod: payMethod,
       isLostTicket: bill.isLost,
       lostNote: bill.isLost ? bill.lostNote : "",
       entryAt: bill.startTs,
+      entryMs: bill.startTs,
       exitAt: bill.endTs,
+      exitMs: bill.endTs,
       received: receivedVal,
-      change: Math.max(0, receivedVal - bill.fee),
-      fee: bill.fee
+      change: computedChange,
+      fee: bill.fee,
+      total: bill.fee
     });
+    if (!Array.isArray(store.completedTickets)) store.completedTickets = [];
     store.completedTickets.push(completed);
     window.savePosStore(store);
 
@@ -213,6 +269,8 @@
         message: "Pembayaran selesai untuk " + completed.plate + " (" + window.formatRupiah(completed.fee) + ")."
       });
     }
+
+    openExitReceiptPopup(completed, bill);
   };
 
   window.renderActiveTickets = function renderActiveTickets() {
