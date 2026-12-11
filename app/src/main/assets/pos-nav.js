@@ -1,5 +1,5 @@
 (function () {
-  var VALID_TABS = ["masuk", "keluar", "rekap", "setting"];
+  var VALID_VIEWS = ["masuk", "keluar", "rekap", "pengaturan"];
   var STORAGE_KEY = "eparkir_pos_state_v1";
 
   window.getPosStore = function getPosStore() {
@@ -11,11 +11,19 @@
         completedTickets: Array.isArray(parsed.completedTickets) ? parsed.completedTickets : [],
         settings: Object.assign(
           {
-            buildingName: "E-PARKIR POS",
-            areaName: "Gedung / Area Parkir",
+            appTitle: "E-PARKIR POS",
+            buildingName: "Gedung / Area Parkir",
             streetAddress: "",
+            footerNote: "Simpan tiket saat keluar",
+            printerMode: "AUTO",
+            paperWidth: "58",
+            btFilter: "",
+            graceMinutes: 10,
+            autoCut: false,
+            lostFee: 10000,
             rateMotor: 3000,
-            rateMobil: 5000
+            rateMobil: 5000,
+            members: ""
           },
           parsed.settings || {}
         )
@@ -25,11 +33,19 @@
         activeTickets: [],
         completedTickets: [],
         settings: {
-          buildingName: "E-PARKIR POS",
-          areaName: "Gedung / Area Parkir",
+          appTitle: "E-PARKIR POS",
+          buildingName: "Gedung / Area Parkir",
           streetAddress: "",
+          footerNote: "Simpan tiket saat keluar",
+          printerMode: "AUTO",
+          paperWidth: "58",
+          btFilter: "",
+          graceMinutes: 10,
+          autoCut: false,
+          lostFee: 10000,
           rateMotor: 3000,
-          rateMobil: 5000
+          rateMobil: 5000,
+          members: ""
         }
       };
     }
@@ -46,49 +62,31 @@
     return "Rp " + val.toLocaleString("id-ID");
   };
 
-  window.refreshAllPosTabs = function refreshAllPosTabs() {
-    if (typeof window.renderTabMasuk === "function") window.renderTabMasuk();
-    if (typeof window.renderTabKeluar === "function") window.renderTabKeluar();
-    if (typeof window.renderTabRekap === "function") window.renderTabRekap();
-    if (typeof window.renderTabSetting === "function") window.renderTabSetting();
-  };
-
-  window.switchPosTab = function switchPosTab(tabName) {
-    var target = String(tabName || "masuk").toLowerCase();
-    if (VALID_TABS.indexOf(target) === -1) target = "masuk";
-
-    document.querySelectorAll("[data-pos-panel]").forEach(function (panel) {
-      var panelKey = String(panel.getAttribute("data-pos-panel") || "").toLowerCase();
-      panel.classList.toggle("hidden", panelKey !== target);
-    });
-
-    document.querySelectorAll("[data-pos-tab]").forEach(function (btn) {
-      var btnKey = String(btn.getAttribute("data-pos-tab") || "").toLowerCase();
-      var isActive = btnKey === target;
-      btn.classList.toggle("active", isActive);
-      btn.setAttribute("aria-selected", isActive ? "true" : "false");
-    });
-
-    window.refreshAllPosTabs();
-  };
-
-  window.triggerPosPrint = function triggerPosPrint(receiptText) {
+  window.buildReceiptText = function buildReceiptText(titleLabel) {
     var store = window.getPosStore();
-    var line1 = store.settings.buildingName || "E-PARKIR POS";
-    var line2 = store.settings.areaName || "Gedung / Area Parkir";
-    var line3 = store.settings.streetAddress || "";
-    var bodyText =
-      receiptText ||
-      (line1 +
-        "\n" +
-        line2 +
-        (line3 ? "\n" + line3 : "") +
-        "\n------------------------------\nTEST CETAK STRUK PARKIR\nWaktu: " +
-        new Date().toLocaleString("id-ID"));
+    var s = store.settings;
+    var lines = [
+      s.appTitle || "E-PARKIR POS",
+      s.buildingName || "Gedung / Area Parkir"
+    ];
+    if (s.streetAddress) lines.push(s.streetAddress);
+    lines.push("--------------------------------");
+    lines.push(titleLabel || "TEST CETAK STRUK PARKIR");
+    lines.push("Waktu: " + new Date().toLocaleString("id-ID"));
+    lines.push("Mode: " + (s.printerMode || "AUTO") + " | Kertas: " + (s.paperWidth || "58") + "mm");
+    lines.push("--------------------------------");
+    lines.push(s.footerNote || "Simpan tiket saat keluar");
+    return lines.join("\n");
+  };
+
+  window.sendTextToPrinter = function sendTextToPrinter(text) {
+    var payload = text || window.buildReceiptText();
+    var previewEl = document.getElementById("previewText");
+    if (previewEl) previewEl.textContent = payload;
 
     if (window.AndroidPrinter && typeof window.AndroidPrinter.printText === "function") {
       try {
-        window.AndroidPrinter.printText(bodyText);
+        window.AndroidPrinter.printText(payload);
         return;
       } catch (_) {}
     }
@@ -100,57 +98,105 @@
       } catch (_) {}
     }
 
-    alert(bodyText);
+    alert(payload);
   };
 
-  function bindBottomNavOnce() {
-    if (window.__posBottomNavBound) return;
-    window.__posBottomNavBound = true;
+  window.testPrint = function testPrint() {
+    window.sendTextToPrinter(window.buildReceiptText("TEST CETAK STRUK PARKIR"));
+  };
+
+  window.openPreviewModal = function openPreviewModal(customText) {
+    var modal = document.getElementById("previewModal");
+    var previewEl = document.getElementById("previewText");
+    if (previewEl) {
+      previewEl.textContent = customText || window.buildReceiptText("PREVIEW STRUK PARKIR");
+    }
+    if (modal) modal.classList.remove("hidden");
+  };
+
+  window.closePreviewModal = function closePreviewModal(event) {
+    if (event && event.target && event.target.id !== "previewModal") return;
+    var modal = document.getElementById("previewModal");
+    if (modal) modal.classList.add("hidden");
+  };
+
+  window.sendCurrentPreviewToPrinter = function sendCurrentPreviewToPrinter() {
+    var text = document.getElementById("previewText")?.textContent || window.buildReceiptText();
+    window.sendTextToPrinter(text);
+  };
+
+  window.refreshAllPosTabs = function refreshAllPosTabs() {
+    if (typeof window.renderTabMasuk === "function") window.renderTabMasuk();
+    if (typeof window.renderTabKeluar === "function") window.renderTabKeluar();
+    if (typeof window.renderTabRekap === "function") window.renderTabRekap();
+    if (typeof window.renderTabSetting === "function") window.renderTabSetting();
+  };
+
+  window.switchView = function switchView(viewName) {
+    var target = String(viewName || "masuk").toLowerCase();
+    if (VALID_VIEWS.indexOf(target) === -1) target = "masuk";
+
+    VALID_VIEWS.forEach(function (v) {
+      var panel = document.getElementById("view-" + v);
+      if (panel) panel.classList.toggle("hidden", v !== target);
+
+      var btn = document.getElementById("nav-" + v);
+      if (btn) btn.classList.toggle("active", v === target);
+    });
+
+    window.refreshAllPosTabs();
+  };
+
+  window.toggleTheme = function toggleTheme() {
+    var isDark = document.body.classList.toggle("theme-dark");
+    document.body.classList.toggle("theme-light", !isDark);
+    var btn = document.getElementById("themeBtn");
+    if (btn) btn.textContent = isDark ? "Terang" : "Gelap";
+  };
+
+  function bindNavDelegationOnce() {
+    if (window.__posNavDelegationBound) return;
+    window.__posNavDelegationBound = true;
 
     document.addEventListener("click", function (e) {
       var btn = e.target.closest("[data-pos-tab]");
       if (!btn) return;
       e.preventDefault();
-      window.switchPosTab(btn.getAttribute("data-pos-tab"));
+      window.switchView(btn.getAttribute("data-pos-tab"));
     });
+  }
 
-    var testPrintBtn = document.getElementById("test-print-btn") || document.querySelector("[data-action='test-print']");
-    if (testPrintBtn && !testPrintBtn.dataset.posBound) {
-      testPrintBtn.dataset.posBound = "1";
-      testPrintBtn.addEventListener("click", function (e) {
-        e.preventDefault();
-        window.triggerPosPrint();
-      });
+  function startClockOnce() {
+    if (window.__posClockBound) return;
+    window.__posClockBound = true;
+    function renderClock() {
+      var el = document.getElementById("clockDisplay");
+      if (el) el.textContent = new Date().toLocaleTimeString("id-ID");
     }
+    renderClock();
+    setInterval(renderClock, 1000);
   }
 
   window.initPosOnce = function initPosOnce() {
-    bindBottomNavOnce();
+    bindNavDelegationOnce();
+    startClockOnce();
 
-    var initializers = [
-      window.initTabMasuk,
-      window.initTabKeluar,
-      window.initTabRekap,
-      window.initTabSetting
-    ];
-
-    initializers.forEach(function (fn) {
+    [window.initTabMasuk, window.initTabKeluar, window.initTabRekap, window.initTabSetting].forEach(function (fn) {
       if (typeof fn === "function") {
         try {
           fn();
         } catch (err) {
-          console.error("Error inisialisasi tab POS:", err);
+          console.error("Error init tab:", err);
         }
       }
     });
 
-    var activeBtn = document.querySelector("[data-pos-tab].active");
-    var currentTab = activeBtn ? activeBtn.getAttribute("data-pos-tab") : "masuk";
-    window.switchPosTab(currentTab || "masuk");
+    window.switchView("masuk");
   };
 
   document.addEventListener("DOMContentLoaded", function () {
-    bindBottomNavOnce();
-    window.switchPosTab("masuk");
+    bindNavDelegationOnce();
+    startClockOnce();
+    window.switchView("masuk");
   });
 })();
