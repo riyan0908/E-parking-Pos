@@ -238,6 +238,9 @@
     <div id="previewModal" class="modal hidden" onclick="closePreviewModal(event)">
       <div class="modal-box" onclick="event.stopPropagation()">
         <div class="card-header"><h3>Preview Struk</h3><button type="button" onclick="closePreviewModal()" class="btn btn-ghost btn-sm">Tutup</button></div>
+        <div style="text-align:center;margin-bottom:8px;">
+          <img id="previewLogoImg" alt="Logo Gedung" class="hidden" style="max-height:56px;max-width:140px;object-fit:contain;margin:0 auto;border-radius:4px;" />
+        </div>
         <pre id="previewText" class="receipt-preview mono"></pre>
         <button type="button" onclick="sendCurrentPreviewToPrinter()" class="btn btn-accent">Cetak Sekarang</button>
       </div>
