@@ -11,13 +11,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Base64
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -100,6 +100,7 @@ class PrinterManager(
         ioExecutor.shutdownNow()
     }
 
+    @JavascriptInterface
     fun getPrinterTargetsJson(): String {
         val root = JSONObject()
         root.put("hasUsb", usbManager.deviceList.values.isNotEmpty())
@@ -108,7 +109,10 @@ class PrinterManager(
         val btManager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = btManager?.adapter
         val hasBtPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
         if (adapter != null && hasBtPerm) {
             try {
@@ -125,6 +129,7 @@ class PrinterManager(
         return root.toString()
     }
 
+    @JavascriptInterface
     fun printUsbBase64(base64Data: String): Boolean {
         val act = activityRef.get()
         return try {
@@ -168,6 +173,7 @@ class PrinterManager(
         }
     }
 
+    @JavascriptInterface
     fun printBluetoothBase64(deviceNameFilter: String?, base64Data: String): Boolean {
         return try {
             val bytes = Base64.decode(base64Data, Base64.DEFAULT)
@@ -182,6 +188,7 @@ class PrinterManager(
         }
     }
 
+    @JavascriptInterface
     fun printRawBtText(rawText: String): Boolean {
         val act = activityRef.get()
         return try {
@@ -222,7 +229,7 @@ class PrinterManager(
                             val sent = connection.bulkTransfer(ep, data, data.size, 3000)
                             connection.releaseInterface(intf)
                             if (sent >= 0) {
-                                return PrintOutcome.Success(PrintChannel.USB, "Berhasil cetak via $devName")
+                                return PrintOutcome.Success(PrintChannel.USB, "Terhubung & cetak via $devName")
                             }
                         }
                     }
@@ -246,7 +253,10 @@ class PrinterManager(
             return PrintOutcome.Failure(PrintChannel.BT, "Bluetooth HP belum aktif")
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             return PrintOutcome.Failure(PrintChannel.BT, "Izin Bluetooth belum diberikan")
         }
@@ -292,7 +302,7 @@ class PrinterManager(
             out.write(data)
             out.flush()
             Thread.sleep(250)
-            PrintOutcome.Success(PrintChannel.BT, "Berhasil cetak ke $targetName")
+            PrintOutcome.Success(PrintChannel.BT, "Terhubung & cetak ke $targetName")
         } catch (e: Exception) {
             PrintOutcome.Failure(PrintChannel.BT, "Gagal cetak Bluetooth: ${e.message}", e)
         } finally {
