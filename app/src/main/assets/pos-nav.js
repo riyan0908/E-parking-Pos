@@ -2,6 +2,8 @@
   var VALID_VIEWS = ["masuk", "keluar", "rekap", "pengaturan"];
   var STORAGE_KEY = "eparkir_pos_state_v1";
   var pendingConfirmCallback = null;
+  var dialogQueue = [];
+  var isDialogOpen = false;
 
   window.getPosStore = function getPosStore() {
     try {
@@ -74,17 +76,90 @@
     }, 2400);
   };
 
-  window.closePosDialog = function closePosDialog(event) {
-    if (event && event.target && event.target.id !== "posDialogModal") return;
+  function processNextDialog() {
+    if (isDialogOpen || !dialogQueue.length) return;
+    var item = dialogQueue.shift();
+    var modal = document.getElementById("posDialogModal");
+    var titleEl = document.getElementById("posDialogTitle");
+    var msgEl = document.getElementById("posDialogMessage");
+    var codeEl = document.getElementById("posDialogCode");
+    var copyBtn = document.getElementById("posDialogCopyBtn");
+    var cancelBtn = document.getElementById("posDialogCancelBtn");
+    var okBtn = document.getElementById("posDialogOkBtn");
+
+    if (!modal || !okBtn) {
+      if (item.type === "confirm" && typeof item.onConfirm === "function") {
+        item.onConfirm(true);
+      } else {
+        window.posToast(item.message || "");
+      }
+      return;
+    }
+
+    isDialogOpen = true;
+    pendingConfirmCallback = item.type === "confirm" && typeof item.onConfirm === "function"
+      ? item.onConfirm
+      : null;
+
+    if (titleEl) {
+      titleEl.textContent = item.title || (item.type === "confirm" ? "Konfirmasi" : "E-Parkir POS");
+    }
+    if (msgEl) msgEl.textContent = item.message || "";
+
+    if (codeEl) {
+      if (item.code) {
+        codeEl.textContent = item.code;
+        codeEl.classList.remove("hidden");
+      } else {
+        codeEl.textContent = "";
+        codeEl.classList.add("hidden");
+      }
+    }
+
+    if (copyBtn) copyBtn.classList.toggle("hidden", !item.code);
+
+    if (item.type === "confirm") {
+      if (cancelBtn) {
+        cancelBtn.textContent = item.cancelText || "Batalkan";
+        cancelBtn.classList.remove("hidden");
+        cancelBtn.onclick = function () {
+          finishCurrentDialog(false);
+        };
+      }
+      okBtn.textContent = item.okText || "Lanjutkan";
+      okBtn.className = "btn btn-danger btn-sm";
+      okBtn.onclick = function () {
+        finishCurrentDialog(true);
+      };
+    } else {
+      if (cancelBtn) cancelBtn.classList.add("hidden");
+      okBtn.textContent = item.okText || "OK";
+      okBtn.className = "btn btn-primary btn-sm";
+      okBtn.onclick = function () {
+        finishCurrentDialog(true);
+      };
+    }
+
+    modal.classList.remove("hidden");
+  }
+
+  function finishCurrentDialog(resultVal) {
     var modal = document.getElementById("posDialogModal");
     if (modal) modal.classList.add("hidden");
-    if (typeof pendingConfirmCallback === "function") {
-      var cb = pendingConfirmCallback;
-      pendingConfirmCallback = null;
-      cb(false);
-    } else {
-      pendingConfirmCallback = null;
+    var cb = pendingConfirmCallback;
+    pendingConfirmCallback = null;
+    isDialogOpen = false;
+    if (typeof cb === "function") {
+      try {
+        cb(Boolean(resultVal));
+      } catch (_) {}
     }
+    processNextDialog();
+  }
+
+  window.closePosDialog = function closePosDialog(event) {
+    if (event && event.target && event.target.id !== "posDialogModal") return;
+    finishCurrentDialog(false);
   };
 
   window.copyPosDialogCode = function copyPosDialogCode() {
@@ -111,87 +186,45 @@
           code: detailCode || ""
         };
 
-    pendingConfirmCallback = null;
-    var modal = document.getElementById("posDialogModal");
-    var titleEl = document.getElementById("posDialogTitle");
-    var msgEl = document.getElementById("posDialogMessage");
-    var codeEl = document.getElementById("posDialogCode");
-    var copyBtn = document.getElementById("posDialogCopyBtn");
-    var cancelBtn = document.getElementById("posDialogCancelBtn");
-    var okBtn = document.getElementById("posDialogOkBtn");
-
-    if (!modal || !okBtn) {
-      window.posToast(opts.message || "");
-      return;
-    }
-
-    if (titleEl) titleEl.textContent = opts.title || "E-Parkir POS";
-    if (msgEl) msgEl.textContent = opts.message || "";
-    if (codeEl) {
-      if (opts.code) {
-        codeEl.textContent = opts.code;
-        codeEl.classList.remove("hidden");
-      } else {
-        codeEl.textContent = "";
-        codeEl.classList.add("hidden");
-      }
-    }
-    if (copyBtn) copyBtn.classList.toggle("hidden", !opts.code);
-    if (cancelBtn) cancelBtn.classList.add("hidden");
-    okBtn.textContent = "OK";
-    okBtn.className = "btn btn-primary btn-sm";
-    okBtn.onclick = function () {
-      modal.classList.add("hidden");
-    };
-    modal.classList.remove("hidden");
+    dialogQueue.push({
+      type: "alert",
+      title: opts.title || "E-Parkir POS",
+      message: opts.message || "",
+      code: opts.code || "",
+      okText: opts.okText || "OK"
+    });
+    processNextDialog();
   };
 
-  window.posConfirm = function posConfirm(message, onConfirm, titleText) {
-    var modal = document.getElementById("posDialogModal");
-    var titleEl = document.getElementById("posDialogTitle");
-    var msgEl = document.getElementById("posDialogMessage");
-    var codeEl = document.getElementById("posDialogCode");
-    var copyBtn = document.getElementById("posDialogCopyBtn");
-    var cancelBtn = document.getElementById("posDialogCancelBtn");
-    var okBtn = document.getElementById("posDialogOkBtn");
+  window.posConfirm = function posConfirm(message, onConfirm, titleText, okText, cancelText) {
+    var opts = typeof message === "object" && message !== null
+      ? message
+      : {
+          title: titleText || "Konfirmasi",
+          message: String(message || ""),
+          onConfirm: onConfirm,
+          okText: okText || "Lanjutkan",
+          cancelText: cancelText || "Batalkan"
+        };
 
-    if (!modal || !okBtn) {
-      if (typeof onConfirm === "function") onConfirm(true);
-      return;
-    }
-
-    pendingConfirmCallback = typeof onConfirm === "function" ? onConfirm : null;
-
-    if (titleEl) titleEl.textContent = titleText || "Konfirmasi";
-    if (msgEl) msgEl.textContent = String(message || "");
-    if (codeEl) {
-      codeEl.textContent = "";
-      codeEl.classList.add("hidden");
-    }
-    if (copyBtn) copyBtn.classList.add("hidden");
-    if (cancelBtn) {
-      cancelBtn.textContent = "Batal";
-      cancelBtn.classList.remove("hidden");
-      cancelBtn.onclick = function () {
-        modal.classList.add("hidden");
-        var cb = pendingConfirmCallback;
-        pendingConfirmCallback = null;
-        if (cb) cb(false);
-      };
-    }
-    okBtn.textContent = "Lanjutkan";
-    okBtn.className = "btn btn-danger btn-sm";
-    okBtn.onclick = function () {
-      modal.classList.add("hidden");
-      var cb = pendingConfirmCallback;
-      pendingConfirmCallback = null;
-      if (cb) cb(true);
-    };
-    modal.classList.remove("hidden");
+    dialogQueue.push({
+      type: "confirm",
+      title: opts.title || "Konfirmasi",
+      message: opts.message || "",
+      onConfirm: opts.onConfirm,
+      okText: opts.okText || "Lanjutkan",
+      cancelText: opts.cancelText || "Batalkan"
+    });
+    processNextDialog();
   };
 
   window.alert = function (msg) {
     window.posAlert(msg);
+  };
+
+  window.confirm = function (msg) {
+    window.posConfirm(String(msg || ""), null, "Konfirmasi");
+    return false;
   };
 
   window.buildReceiptText = function buildReceiptText(titleLabel) {
