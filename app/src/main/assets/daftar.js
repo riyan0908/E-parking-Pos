@@ -1,6 +1,17 @@
 import { registerMember, logoutUser } from "./firebase-auth.js";
 
-export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
+function showDaftarNotice(title, message) {
+  if (typeof window !== "undefined" && typeof window.posAlert === "function") {
+    window.posAlert({
+      title: title || "E-Parkir POS",
+      message: String(message || "")
+    });
+    return;
+  }
+  alert(String(message || ""));
+}
+
+export function initDaftarModule({ onSuccess, onError, onSwitchToLogin } = {}) {
   const form = document.getElementById("register-form");
   const switchBtn = document.getElementById("btn-go-login");
 
@@ -16,19 +27,19 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
     const name = document.getElementById("reg-name")?.value?.trim() || "";
     const email = document.getElementById("reg-email")?.value?.trim() || "";
     const password = document.getElementById("reg-password")?.value || "";
-    const plateNumber = document.getElementById("reg-plate")?.value?.trim() || "";
+    const plateNumber = (document.getElementById("reg-plate")?.value?.trim() || "").toUpperCase();
     const phone = document.getElementById("reg-phone")?.value?.trim() || "";
 
     if (!name || !email) {
       const msg = "Nama lengkap dan email wajib diisi.";
-      alert(msg);
+      showDaftarNotice("Data Belum Lengkap", msg);
       if (typeof onError === "function") onError(msg);
       return;
     }
 
     if (password.length < 6) {
       const msg = "Password minimal 6 karakter.";
-      alert(msg);
+      showDaftarNotice("Password Terlalu Pendek", msg);
       if (typeof onError === "function") onError(msg);
       return;
     }
@@ -38,11 +49,15 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
 
     try {
       await registerMember({ name, email, password, plateNumber, phone });
-      await logoutUser();
+
+      try {
+        await logoutUser();
+      } catch (_) {}
+
       form.reset();
 
       const successMsg = "Pendaftaran berhasil! Silakan tunggu persetujuan admin sebelum login.";
-      alert(successMsg);
+      showDaftarNotice("Pendaftaran Berhasil", successMsg);
 
       if (typeof onSuccess === "function") {
         onSuccess(successMsg);
@@ -52,7 +67,7 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
       }
     } catch (err) {
       const errMsg = "Pendaftaran gagal: " + (err && err.message ? err.message : String(err));
-      alert(errMsg);
+      showDaftarNotice("Pendaftaran Gagal", errMsg);
       if (typeof onError === "function") {
         onError(errMsg);
       }
