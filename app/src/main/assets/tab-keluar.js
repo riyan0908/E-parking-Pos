@@ -1,96 +1,173 @@
 (function () {
-  function calculateFee(ticket, settings) {
-    var isMotor = String(ticket.vehicleType || "").toLowerCase().indexOf("motor") !== -1;
-    var baseRate = isMotor ? (Number(settings.rateMotor) || 3000) : (Number(settings.rateMobil) || 5000);
-    var elapsedMs = Math.max(0, Date.now() - (Number(ticket.entryAt) || Date.now()));
-    var hours = Math.max(1, Math.ceil(elapsedMs / (1000 * 60 * 60)));
+  var currentCheckoutId = "";
+
+  function toDatetimeLocalValue(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return (
+      d.getFullYear() +
+      "-" +
+      pad(d.getMonth() + 1) +
+      "-" +
+      pad(d.getDate()) +
+      "T" +
+      pad(d.getHours()) +
+      ":" +
+      pad(d.getMinutes())
+    );
+  }
+
+  function computeBill(ticket, settings) {
+    var isLost = Boolean(document.getElementById("coLost")?.checked);
+    var entryVal = document.getElementById("coEntryDt")?.value;
+    var exitVal = document.getElementById("coExitDt")?.value;
+
+    var startTs = entryVal ? new Date(entryVal).getTime() : Number(ticket.entryAt || Date.now());
+    var endTs = exitVal ? new Date(exitVal).getTime() : Date.now();
+    var diffMs = Math.max(0, (Number.isNaN(endTs) ? Date.now() : endTs) - (Number.isNaN(startTs) ? Date.now() : startTs));
+
+    var totalMinutes = Math.floor(diffMs / 60000);
+    var hoursPart = Math.floor(totalMinutes / 60);
+    var minsPart = totalMinutes % 60;
+
+    var selectedType = document.getElementById("coType")?.value || ticket.vehicleType || "MOBIL";
+    var isMotor = String(selectedType).toUpperCase() === "MOTOR";
+    var rate = isMotor ? (Number(settings.rateMotor) || 3000) : (Number(settings.rateMobil) || 5000);
+    var billableHours = Math.max(1, Math.ceil(diffMs / 3600000));
+    var fee = billableHours * rate + (isLost ? (Number(settings.lostFee) || 10000) : 0);
+
     return {
-      hours: hours,
-      fee: hours * baseRate
+      hoursPart: hoursPart,
+      minsPart: minsPart,
+      fee: fee
     };
   }
 
-  window.selectTicketForExit = function selectTicketForExit(ticketId) {
-    var selectEl = document.getElementById("exit-ticket-select");
-    if (!selectEl) return;
-    selectEl.value = ticketId || "";
-    selectEl.dispatchEvent(new Event("change"));
+  window.openCheckoutFor = function openCheckoutFor(ticketId) {
+    currentCheckoutId = ticketId;
+    var store = window.getPosStore();
+    var ticket = store.activeTickets.find(function (x) { return x.id === ticketId; });
+    var panel = document.getElementById("checkoutPanel");
+    if (!ticket || !panel) return;
+
+    panel.classList.remove("hidden");
+    var codeEl = document.getElementById("coCode");
+    var plateEl = document.getElementById("coPlate");
+    var typeEl = document.getElementById("coType");
+    var entryEl = document.getElementById("coEntryDt");
+    var exitEl = document.getElementById("coExitDt");
+    var lostEl = document.getElementById("coLost");
+
+    if (codeEl) codeEl.textContent = ticket.id;
+    if (plateEl) plateEl.value = ticket.plate || "";
+    if (typeEl) {
+      if (typeEl.options.length === 0) {
+        typeEl.innerHTML = '<option value="MOTOR">Motor</option><option value="MOBIL">Mobil</option>';
+      }
+      typeEl.value = ticket.vehicleType || "MOBIL";
+    }
+    if (entryEl) entryEl.value = toDatetimeLocalValue(ticket.entryAt);
+    if (exitEl) exitEl.value = toDatetimeLocalValue(Date.now());
+    if (lostEl) lostEl.checked = false;
+
+    window.recalculateCheckout();
+  };
+
+  window.closeCheckout = function closeCheckout() {
+    currentCheckoutId = "";
+    document.getElementById("checkoutPanel")?.classList.add("hidden");
+  };
+
+  window.recalculateCheckout = function recalculateCheckout() {
+    if (!currentCheckoutId) return;
+    var store = window.getPosStore();
+    var ticket = store.activeTickets.find(function (x) { return x.id === currentCheckoutId; });
+    if (!ticket) return;
+
+    var bill = computeBill(ticket, store.settings);
+    var durEl = document.getElementById("coDuration");
+    var totEl = document.getElementById("coTotal");
+    var recVal = Number(document.getElementById("coReceived")?.value) || 0;
+    var chgEl = document.getElementById("coChange");
+
+    if (durEl) durEl.textContent = "Durasi: " + bill.hoursPart + "j " + bill.minsPart + "m";
+    if (totEl) totEl.textContent = window.formatRupiah(bill.fee);
+    if (chgEl) chgEl.textContent = window.formatRupiah(Math.max(0, recVal - bill.fee));
+  };
+
+  window.handleCheckout = function handleCheckout() {
+    if (!currentCheckoutId) {
+      alert("Pilih kendaraan aktif terlebih dahulu.");
+      return;
+    }
+
+    var store = window.getPosStore();
+    var idx = store.activeTickets.findIndex(function (x) { return x.id === currentCheckoutId; });
+    if (idx === -1) return;
+
+    var ticket = store.activeTickets[idx];
+    var bill = computeBill(ticket, store.settings);
+    var updatedPlate = (document.getElementById("coPlate")?.value || ticket.plate || "").trim().toUpperCase();
+    var updatedType = document.getElementById("coType")?.value || ticket.vehicleType || "MOBIL";
+    var payMethod = document.getElementById("coPayMethod")?.value || "TUNAI";
+
+    store.activeTickets.splice(idx, 1);
+    var completed = Object.assign({}, ticket, {
+      plate: updatedPlate,
+      vehicleType: updatedType,
+      payMethod: payMethod,
+      exitAt: Date.now(),
+      fee: bill.fee
+    });
+    store.completedTickets.push(completed);
+    window.savePosStore(store);
+
+    currentCheckoutId = "";
+    window.closeCheckout();
+    window.refreshAllPosTabs();
+    alert("Pembayaran selesai untuk " + completed.plate + " (" + window.formatRupiah(completed.fee) + ")");
+  };
+
+  window.renderActiveTickets = function renderActiveTickets() {
+    var listEl = document.getElementById("activeTicketList");
+    if (!listEl) return;
+
+    var q = (document.getElementById("searchPlate")?.value || "").trim().toUpperCase();
+    var store = window.getPosStore();
+    var items = store.activeTickets.filter(function (t) {
+      if (!q) return true;
+      return String(t.plate || "").toUpperCase().indexOf(q) !== -1 || String(t.id || "").toUpperCase().indexOf(q) !== -1;
+    });
+
+    if (!items.length) {
+      listEl.innerHTML = '<div class="muted-xs">Belum ada kendaraan yang sedang parkir.</div>';
+      return;
+    }
+
+    listEl.innerHTML = items
+      .slice()
+      .reverse()
+      .map(function (t) {
+        return (
+          '<div class="ticket-row" style="margin-bottom:8px;">' +
+            '<div>' +
+              '<div class="bold-md mono">' + (t.plate || "-") + ' <span class="badge">' + (t.vehicleType || "Mobil") + '</span></div>' +
+              '<div class="muted-xs">' + t.id + ' • Masuk: ' + new Date(t.entryAt).toLocaleTimeString("id-ID") + (t.note ? " • " + t.note : "") + '</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-sm btn-primary" onclick="openCheckoutFor(\'' + t.id + '\')">Keluar</button>' +
+          '</div>'
+        );
+      })
+      .join("");
   };
 
   window.renderTabKeluar = function renderTabKeluar() {
-    var store = window.getPosStore();
-    var selectEl = document.getElementById("exit-ticket-select");
-    var summaryEl = document.getElementById("exit-summary-box");
-
-    if (selectEl) {
-      var prevVal = selectEl.value;
-      var opts = ['<option value="">-- Pilih Kendaraan Aktif --</option>'];
-      store.activeTickets.forEach(function (t) {
-        opts.push(
-          '<option value="' + t.id + '">' + (t.plate || "-") + " (" + (t.vehicleType || "Mobil") + ")</option>"
-        );
-      });
-      selectEl.innerHTML = opts.join("");
-      if (prevVal && store.activeTickets.some(function (x) { return x.id === prevVal; })) {
-        selectEl.value = prevVal;
-      }
-    }
-
-    if (summaryEl) {
-      var chosenId = selectEl ? selectEl.value : "";
-      var ticket = store.activeTickets.find(function (x) { return x.id === chosenId; });
-      if (!ticket) {
-        summaryEl.innerHTML = '<div class="muted-xs">Pilih kendaraan untuk melihat durasi dan tarif.</div>';
-      } else {
-        var calc = calculateFee(ticket, store.settings);
-        summaryEl.innerHTML =
-          '<div class="bold-md mono">' + ticket.plate + ' • ' + ticket.vehicleType + '</div>' +
-          '<div class="muted-xs">Durasi: ' + calc.hours + ' jam • Tarif: <b>' + window.formatRupiah(calc.fee) + '</b></div>';
-      }
-    }
+    window.renderActiveTickets();
   };
 
   window.initTabKeluar = function initTabKeluar() {
     if (window.__tabKeluarBound) return;
     window.__tabKeluarBound = true;
-
-    var selectEl = document.getElementById("exit-ticket-select");
-    var form = document.getElementById("ticket-out-form") || document.getElementById("keluar-form");
-
-    if (selectEl) {
-      selectEl.addEventListener("change", function () {
-        window.renderTabKeluar();
-      });
-    }
-
-    if (form) {
-      form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        var store = window.getPosStore();
-        var chosenId = selectEl ? selectEl.value : "";
-        var idx = store.activeTickets.findIndex(function (x) { return x.id === chosenId; });
-        if (idx === -1) {
-          alert("Pilih kendaraan yang akan keluar terlebih dahulu.");
-          return;
-        }
-
-        var ticket = store.activeTickets[idx];
-        var calc = calculateFee(ticket, store.settings);
-        store.activeTickets.splice(idx, 1);
-
-        var finished = Object.assign({}, ticket, {
-          exitAt: Date.now(),
-          durationHours: calc.hours,
-          fee: calc.fee
-        });
-        store.completedTickets.push(finished);
-        window.savePosStore(store);
-
-        window.refreshAllPosTabs();
-        alert("Parkir selesai untuk " + finished.plate + " (" + window.formatRupiah(finished.fee) + ")");
-      });
-    }
-
     window.renderTabKeluar();
   };
 })();
