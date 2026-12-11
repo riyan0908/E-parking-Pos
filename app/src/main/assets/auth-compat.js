@@ -15,7 +15,7 @@ function ensureFirebaseCompat() {
   try {
     if (!window.firebase.apps.length) {
       window.firebase.initializeApp({
-        apiKey: "AIzaSyANLaEyps9YAAIy5XpUelkTGvoWs7obH4Q",
+        apiKey: "AIzaSyA4eJuxUHka3Txq_Jj-whjSepvk0YsnC64",
         authDomain: "e-parkir-pos.firebaseapp.com",
         projectId: "e-parkir-pos",
         storageBucket: "e-parkir-pos.firebasestorage.app",
@@ -58,8 +58,13 @@ document.addEventListener("DOMContentLoaded", function () {
       var cred = await __fbAuth.createUserWithEmailAndPassword(email, password);
       var uid = cred.user.uid;
       await __fbDb.collection("users").doc(uid).set({
-        uid: uid, email: email.toLowerCase(), name: name, plateNumber: plate, phone: phone,
-        role: "member", status: "pending",
+        uid: uid,
+        email: email.toLowerCase(),
+        name: name,
+        plateNumber: plate,
+        phone: phone,
+        role: "member",
+        status: "pending",
         createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       });
