@@ -30,17 +30,59 @@
     var hoursPart = Math.floor(totalMinutes / 60);
     var minsPart = totalMinutes % 60;
 
+    var graceMs = Math.max(0, Number(settings.graceMinutes) || 0) * 60000;
     var selectedType = document.getElementById("coType")?.value || ticket.vehicleType || "MOBIL";
     var isMotor = String(selectedType).toUpperCase() === "MOTOR";
-    var rate = isMotor ? (Number(settings.rateMotor) || 3000) : (Number(settings.rateMobil) || 5000);
-    var billableHours = Math.max(1, Math.ceil(diffMs / 3600000));
-    var fee = billableHours * rate + (isLost ? (Number(settings.lostFee) || 10000) : 0);
+
+    var firstRate = isMotor
+      ? (Number(settings.motorFirstRate ?? settings.rateMotor) || 3000)
+      : (Number(settings.carFirstRate ?? settings.rateMobil) || 5000);
+    var nextRate = isMotor
+      ? (Number(settings.motorNextRate ?? settings.rateMotor) || 2000)
+      : (Number(settings.carNextRate ?? settings.rateMobil) || 3000);
+    var lostFee = Number(settings.lostFee) || 0;
+
+    var parkingFee = 0;
+    if (diffMs <= graceMs && !isLost) {
+      parkingFee = 0;
+    } else {
+      var billableHours = Math.max(1, Math.ceil(diffMs / 3600000));
+      var extraHours = Math.max(0, billableHours - 1);
+      parkingFee = firstRate + (extraHours * nextRate);
+    }
+
+    var totalFee = parkingFee + (isLost ? lostFee : 0);
 
     return {
       hoursPart: hoursPart,
       minsPart: minsPart,
-      fee: fee
+      isLost: isLost,
+      lostNote: settings.lostNote || "",
+      fee: totalFee
     };
+  }
+
+  function renderLostNoteHint(bill) {
+    var lostCb = document.getElementById("coLost");
+    if (!lostCb || !lostCb.parentElement) return;
+
+    var parentBox = lostCb.parentElement.parentElement || lostCb.parentElement;
+    var noteEl = document.getElementById("coLostNoteInfo");
+    if (!noteEl) {
+      noteEl = document.createElement("div");
+      noteEl.id = "coLostNoteInfo";
+      noteEl.className = "muted-xs";
+      noteEl.style.marginTop = "4px";
+      parentBox.insertAdjacentElement("afterend", noteEl);
+    }
+
+    if (bill.isLost && bill.lostNote) {
+      noteEl.textContent = "Ket. Denda: " + bill.lostNote;
+      noteEl.classList.remove("hidden");
+    } else {
+      noteEl.textContent = "";
+      noteEl.classList.add("hidden");
+    }
   }
 
   window.openCheckoutFor = function openCheckoutFor(ticketId) {
@@ -93,6 +135,7 @@
     if (durEl) durEl.textContent = "Durasi: " + bill.hoursPart + "j " + bill.minsPart + "m";
     if (totEl) totEl.textContent = window.formatRupiah(bill.fee);
     if (chgEl) chgEl.textContent = window.formatRupiah(Math.max(0, recVal - bill.fee));
+    renderLostNoteHint(bill);
   };
 
   window.handleCheckout = function handleCheckout() {
@@ -116,6 +159,8 @@
       plate: updatedPlate,
       vehicleType: updatedType,
       payMethod: payMethod,
+      isLostTicket: bill.isLost,
+      lostNote: bill.isLost ? bill.lostNote : "",
       exitAt: Date.now(),
       fee: bill.fee
     });
