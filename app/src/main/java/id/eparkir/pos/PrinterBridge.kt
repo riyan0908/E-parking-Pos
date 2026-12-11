@@ -6,6 +6,11 @@ class PrinterBridge(
     private val printerManager: PrinterManager
 ) {
     @JavascriptInterface
+    fun getPrinterTargetsJson(): String {
+        return printerManager.getPrinterTargetsJson()
+    }
+
+    @JavascriptInterface
     fun printUsbBase64(base64Data: String): Boolean {
         return printerManager.printUsbBase64(base64Data)
     }
