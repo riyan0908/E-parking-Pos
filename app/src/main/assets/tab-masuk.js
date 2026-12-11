@@ -79,6 +79,38 @@
     viewMasuk.appendChild(card);
   }
 
+  window.triggerMasukView = function triggerMasukView(ticketId) {
+    if (typeof window.viewActiveTicket === "function") {
+      window.viewActiveTicket(ticketId);
+      return;
+    }
+    showMasukAlert("Info", "Fungsi lihat tiket belum tersedia.");
+  };
+
+  window.triggerMasukReprint = function triggerMasukReprint(ticketId) {
+    if (typeof window.reprintActiveTicket === "function") {
+      window.reprintActiveTicket(ticketId);
+      return;
+    }
+    showMasukAlert("Info", "Fungsi cetak ulang belum tersedia.");
+  };
+
+  window.triggerMasukEdit = function triggerMasukEdit(ticketId) {
+    if (typeof window.openEditActiveTicket === "function") {
+      window.openEditActiveTicket(ticketId);
+      return;
+    }
+    showMasukAlert("Info", "Fungsi edit tiket belum tersedia.");
+  };
+
+  window.triggerMasukDelete = function triggerMasukDelete(ticketId) {
+    if (typeof window.deleteActiveTicket === "function") {
+      window.deleteActiveTicket(ticketId);
+      return;
+    }
+    showMasukAlert("Info", "Fungsi hapus tiket belum tersedia.");
+  };
+
   function renderMasukActiveList() {
     ensureMasukActiveCard();
     var listEl = document.getElementById("masukActiveTicketList");
@@ -106,10 +138,10 @@
               '<div class="muted-xs">' + (t.code || t.id) + ' • Masuk: ' + new Date(entryMs).toLocaleString("id-ID") + (t.note ? ' • ' + t.note : '') + '</div>' +
             '</div>' +
             '<div class="row-gap" style="flex-wrap:wrap;justify-content:flex-end;">' +
-              '<button type="button" class="btn btn-sm btn-ghost" onclick="viewActiveTicket(\'' + t.id + '\')">Lihat</button>' +
-              '<button type="button" class="btn btn-sm btn-ghost" onclick="reprintActiveTicket(\'' + t.id + '\')">Cetak Ulang</button>' +
-              '<button type="button" class="btn btn-sm btn-ghost" onclick="switchView(\'keluar\');openEditActiveTicket(\'' + t.id + '\')">Edit</button>' +
-              '<button type="button" class="btn btn-sm btn-danger" onclick="deleteActiveTicket(\'' + t.id + '\')">Hapus</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukView(\'' + t.id + '\')">Lihat</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukReprint(\'' + t.id + '\')">Cetak Ulang</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukEdit(\'' + t.id + '\')">Edit</button>' +
+              '<button type="button" class="btn btn-sm btn-danger" onclick="triggerMasukDelete(\'' + t.id + '\')">Hapus</button>' +
             '</div>' +
           '</div>'
         );
