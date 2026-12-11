@@ -1,6 +1,22 @@
 (function () {
   let currentPreviewText = "";
 
+  function safeShortDate(ms) {
+    if (typeof formatShortDate === "function") {
+      return formatShortDate(ms);
+    }
+    const d = new Date(Number(ms) || Date.now());
+    return d.toLocaleString("id-ID");
+  }
+
+  function safeRupiah(amount) {
+    if (typeof formatRupiah === "function") {
+      return formatRupiah(amount);
+    }
+    const n = Number(amount) || 0;
+    return "Rp " + n.toLocaleString("id-ID");
+  }
+
   function readPrinterSettings() {
     if (typeof window.getPosStore === "function") {
       try {
@@ -73,7 +89,7 @@
       `No. Tiket : ${ticket.code}`,
       `Plat No.  : ${ticket.plate}${isMember ? " [MEMBER]" : ""}`,
       `Kendaraan : ${tariffCfg.label}`,
-      `Masuk     : ${formatShortDate(ticket.entryMs)}`,
+      `Masuk     : ${safeShortDate(ticket.entryMs)}`,
       ticket.note ? `Catatan   : ${ticket.note}` : "",
       dividerLine(w, "-"),
       centerLine(footer, w)
@@ -95,16 +111,16 @@
       `No. Struk : ${record.code}`,
       `Plat No.  : ${record.plate}${record.isMember ? " [MEMBER]" : ""}`,
       `Kendaraan : ${tariffCfg.label}`,
-      `Masuk     : ${formatShortDate(record.entryMs)}`,
-      `Keluar    : ${formatShortDate(record.exitMs)}`,
+      `Masuk     : ${safeShortDate(record.entryMs)}`,
+      `Keluar    : ${safeShortDate(record.exitMs)}`,
       `Durasi    : ${calc.hours}j ${calc.mins}m`,
       calc.inGrace ? `Status    : MASA TENGGANG (GRATIS)` : "",
-      calc.lostFee > 0 ? `Denda     : ${formatRupiah(calc.lostFee)}` : "",
+      calc.lostFee > 0 ? `Denda     : ${safeRupiah(calc.lostFee)}` : "",
       calc.lostFee > 0 && lostNoteText ? `Ket.Denda : ${lostNoteText}` : "",
       dividerLine(w, "-"),
-      `TOTAL     : ${formatRupiah(record.total)}`,
-      `Bayar     : ${record.payMethod} (${formatRupiah(record.received)})`,
-      `Kembali   : ${formatRupiah(record.change)}`,
+      `TOTAL     : ${safeRupiah(record.total)}`,
+      `Bayar     : ${record.payMethod} (${safeRupiah(record.received)})`,
+      `Kembali   : ${safeRupiah(record.change)}`,
       dividerLine(w, "-"),
       centerLine(footer, w)
     ].filter(Boolean).join("\n");
@@ -226,7 +242,7 @@
     const w = getReceiptWidth();
     const sample = [
       buildMallHeader("TEST PRINT THERMAL"),
-      `Waktu   : ${formatShortDate(Date.now())}`,
+      `Waktu   : ${safeShortDate(Date.now())}`,
       `Kertas  : ${w} mm`,
       `Status  : OK`,
       dividerLine(w, "-"),
