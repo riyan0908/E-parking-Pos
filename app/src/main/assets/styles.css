@@ -450,3 +450,8 @@ body {
   max-height: 340px;
   overflow-y: auto;
 }
+
+.hidden {
+  display: none !important;
+}
+
