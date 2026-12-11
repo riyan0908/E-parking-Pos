@@ -1,4 +1,4 @@
-import { registerMember } from "./firebase-auth.js";
+import { registerMember, logoutUser } from "./firebase-auth.js";
 
 export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
   const form = document.getElementById("register-form");
@@ -12,11 +12,19 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+
     const name = document.getElementById("reg-name")?.value?.trim() || "";
     const email = document.getElementById("reg-email")?.value?.trim() || "";
     const password = document.getElementById("reg-password")?.value || "";
     const plateNumber = document.getElementById("reg-plate")?.value?.trim() || "";
     const phone = document.getElementById("reg-phone")?.value?.trim() || "";
+
+    if (!name || !email) {
+      const msg = "Nama lengkap dan email wajib diisi.";
+      alert(msg);
+      if (typeof onError === "function") onError(msg);
+      return;
+    }
 
     if (password.length < 6) {
       const msg = "Password minimal 6 karakter.";
@@ -25,11 +33,17 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
       return;
     }
 
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
     try {
       await registerMember({ name, email, password, plateNumber, phone });
+      await logoutUser();
       form.reset();
-      const successMsg = "Pendaftaran berhasil! Silakan tunggu persetujuan admin untuk login.";
+
+      const successMsg = "Pendaftaran berhasil! Silakan tunggu persetujuan admin sebelum login.";
       alert(successMsg);
+
       if (typeof onSuccess === "function") {
         onSuccess(successMsg);
       }
@@ -42,6 +56,8 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin }) {
       if (typeof onError === "function") {
         onError(errMsg);
       }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 }
