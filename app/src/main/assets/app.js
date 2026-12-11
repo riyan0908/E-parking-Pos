@@ -9,12 +9,6 @@ function switchAuthTab(tabName) {
   const isLogin = tabName !== "register";
   $("login-form")?.classList.toggle("hidden", !isLogin);
   $("register-form")?.classList.toggle("hidden", isLogin);
-
-  $("tab-auth-login")?.classList.toggle("btn-primary", isLogin);
-  $("tab-auth-login")?.classList.toggle("btn-ghost", !isLogin);
-
-  $("tab-auth-register")?.classList.toggle("btn-primary", !isLogin);
-  $("tab-auth-register")?.classList.toggle("btn-ghost", isLogin);
 }
 
 function showAuthGate(message = "") {
