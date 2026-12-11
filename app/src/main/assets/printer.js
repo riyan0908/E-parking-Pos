@@ -68,6 +68,16 @@ function syncPreviewLogo() {
   }
 }
 
+if (typeof window.openPreviewModal === "function" && !window.__previewLogoWrapped) {
+  window.__previewLogoWrapped = true;
+  var __origOpenPreviewModal = window.openPreviewModal;
+  window.openPreviewModal = function (text) {
+    var res = __origOpenPreviewModal.apply(this, arguments);
+    syncPreviewLogo();
+    return res;
+  };
+}
+
 function buildEscPosRasterLogoBytes(imgElement, paperWidthMm) {
   if (!imgElement || !imgElement.naturalWidth || !imgElement.naturalHeight) {
     return null;
