@@ -1,12 +1,16 @@
 (function () {
-  function showMasukAlert(title, message) {
+  var editingMasukTicketId = "";
+
+  function showMasukAlert(title, message, codeText) {
     if (typeof window.posAlert === "function") {
-      window.posAlert({
+      var opts = {
         title: title || "E-Parkir POS",
         message: String(message || "")
-      });
+      };
+      if (codeText) opts.code = String(codeText);
+      window.posAlert(opts);
     } else {
-      alert(String(message || ""));
+      alert(String(message || "") + (codeText ? "\n\n" + codeText : ""));
     }
   }
 
@@ -20,6 +24,39 @@
     }
   }
 
+  function formatMasukDate(ms) {
+    if (typeof window.formatShortDate === "function") {
+      return window.formatShortDate(ms);
+    }
+    return new Date(Number(ms) || Date.now()).toLocaleString("id-ID");
+  }
+
+  function toMasukDatetimeLocal(ms) {
+    if (typeof window.toLocalInputValue === "function") {
+      return window.toLocalInputValue(ms);
+    }
+    var d = new Date(Number(ms) || Date.now());
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return (
+      d.getFullYear() +
+      "-" +
+      pad(d.getMonth() + 1) +
+      "-" +
+      pad(d.getDate()) +
+      "T" +
+      pad(d.getHours()) +
+      ":" +
+      pad(d.getMinutes())
+    );
+  }
+
+  function formatMasukDuration(ms) {
+    var totalMinutes = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
+    var hours = Math.floor(totalMinutes / 60);
+    var mins = totalMinutes % 60;
+    return hours + "j " + mins + "m";
+  }
+
   function isMemberPlate(plate, membersCsv) {
     if (!plate || !membersCsv) return false;
     var cleanTarget = String(plate).replace(/\s+/g, "").toUpperCase();
@@ -31,26 +68,34 @@
     return false;
   }
 
-  function openEntryTicketPopup(ticket, memberFlag) {
-    var ticketPayload = {
+  function buildTicketEntryPayload(ticket) {
+    var entryMs = ticket.entryAt || ticket.entryMs || Date.now();
+    var vType = String(ticket.vehicleType || ticket.type || "MOBIL").toUpperCase();
+    var memberFlag = Boolean(ticket.isMember);
+    var payload = {
       code: ticket.code || ticket.id,
-      plate: ticket.plate,
-      type: ticket.vehicleType || ticket.type || "MOBIL",
-      isMember: Boolean(memberFlag),
+      plate: ticket.plate || "-",
+      type: vType,
+      isMember: memberFlag,
       note: ticket.note || "",
-      entryMs: ticket.entryAt || ticket.entryMs || Date.now()
+      entryMs: entryMs
     };
-
-    var receiptText = typeof window.buildEntryTicketText === "function"
-      ? window.buildEntryTicketText(ticketPayload, memberFlag)
+    var text = typeof window.buildEntryTicketText === "function"
+      ? window.buildEntryTicketText(payload, memberFlag)
       : [
           "TIKET MASUK KENDARAAN",
-          "No. Tiket : " + ticketPayload.code,
-          "Plat No.  : " + ticketPayload.plate + (memberFlag ? " [MEMBER]" : ""),
-          "Kendaraan : " + ticketPayload.type,
-          "Masuk     : " + new Date(ticketPayload.entryMs).toLocaleString("id-ID"),
-          ticketPayload.note ? "Catatan   : " + ticketPayload.note : ""
+          "No. Tiket : " + payload.code,
+          "Plat No.  : " + payload.plate + (memberFlag ? " [MEMBER]" : ""),
+          "Kendaraan : " + payload.type,
+          "Masuk     : " + formatMasukDate(entryMs),
+          payload.note ? "Catatan   : " + payload.note : ""
         ].filter(Boolean).join("\n");
+    return text;
+  }
+
+  function openEntryTicketPopup(ticket, memberFlag) {
+    var copyTicket = Object.assign({}, ticket, { isMember: Boolean(memberFlag) });
+    var receiptText = buildTicketEntryPayload(copyTicket);
 
     if (typeof window.openPreviewModal === "function") {
       window.openPreviewModal(receiptText);
@@ -63,52 +108,224 @@
   }
 
   function ensureMasukActiveCard() {
-    if (document.getElementById("masukActiveTicketList")) return;
     var viewMasuk = document.getElementById("view-masuk");
     if (!viewMasuk) return;
 
-    var card = document.createElement("div");
-    card.className = "card";
-    card.style.marginTop = "12px";
-    card.innerHTML =
-      '<div class="card-header">' +
-        '<h2>Data Kendaraan Masuk (Aktif)</h2>' +
-        '<span class="sub-tag">Pegangan Tiket</span>' +
-      '</div>' +
-      '<div id="masukActiveTicketList" class="stack-sm"></div>';
-    viewMasuk.appendChild(card);
+    if (!document.getElementById("masukEditPanel")) {
+      var editPanel = document.createElement("div");
+      editPanel.id = "masukEditPanel";
+      editPanel.className = "card card-highlight hidden";
+      editPanel.style.marginTop = "12px";
+      editPanel.innerHTML =
+        '<div class="card-header">' +
+          '<div><div class="muted-xs">Edit Data Kendaraan Masuk</div><div id="masukEditCode" class="mono bold-md">-</div></div>' +
+          '<button type="button" onclick="closeMasukEditPanel()" class="btn btn-ghost btn-sm">Batal</button>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label for="masukEditPlate">Nomor Polisi</label><input id="masukEditPlate" type="text" class="input upper mono" /></div>' +
+          '<div class="field"><label for="masukEditType">Jenis Kendaraan</label><select id="masukEditType" class="input"><option value="MOTOR">Motor</option><option value="MOBIL">Mobil</option></select></div>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label for="masukEditEntryDt">Jam Masuk</label><input id="masukEditEntryDt" type="datetime-local" class="input mono" /></div>' +
+          '<div class="field"><label for="masukEditNote">Catatan</label><input id="masukEditNote" type="text" class="input" /></div>' +
+        '</div>' +
+        '<div class="row-gap" style="justify-content:flex-end;">' +
+          '<button type="button" onclick="saveMasukEditPanel()" class="btn btn-primary btn-sm">Simpan Perubahan</button>' +
+        '</div>';
+      viewMasuk.appendChild(editPanel);
+    }
+
+    if (!document.getElementById("masukActiveTicketList")) {
+      var card = document.createElement("div");
+      card.className = "card";
+      card.style.marginTop = "12px";
+      card.innerHTML =
+        '<div class="card-header">' +
+          '<h2>Data Kendaraan Masuk (Aktif)</h2>' +
+          '<span class="sub-tag">Pegangan Tiket</span>' +
+        '</div>' +
+        '<div id="masukActiveTicketList" class="stack-sm"></div>';
+      viewMasuk.appendChild(card);
+    }
   }
 
   window.triggerMasukView = function triggerMasukView(ticketId) {
-    if (typeof window.viewActiveTicket === "function") {
-      window.viewActiveTicket(ticketId);
+    var store = typeof window.getPosStore === "function" ? window.getPosStore() : null;
+    var activeList = store && Array.isArray(store.activeTickets) ? store.activeTickets : [];
+    var ticket = activeList.find(function (x) { return String(x.id) === String(ticketId); });
+
+    if (!ticket) {
+      if (typeof window.viewActiveTicket === "function") {
+        window.viewActiveTicket(ticketId);
+        return;
+      }
+      showMasukAlert("Data Tidak Ditemukan", "Tiket aktif tidak ditemukan.");
       return;
     }
-    showMasukAlert("Info", "Fungsi lihat tiket belum tersedia.");
+
+    var entryMs = ticket.entryMs || ticket.entryAt || Date.now();
+    var lines = [
+      "No. Tiket : " + (ticket.code || ticket.id),
+      "Plat No.  : " + (ticket.plate || "-") + (ticket.isMember ? " [MEMBER]" : ""),
+      "Jenis     : " + (ticket.vehicleType || ticket.type || "MOBIL"),
+      "Jam Masuk : " + formatMasukDate(entryMs),
+      "Durasi    : " + formatMasukDuration(Date.now() - entryMs),
+      "Catatan   : " + (ticket.note || "-")
+    ].join("\n");
+
+    showMasukAlert("Detail Tiket Aktif", "Data kendaraan yang sedang parkir:", lines);
   };
 
   window.triggerMasukReprint = function triggerMasukReprint(ticketId) {
-    if (typeof window.reprintActiveTicket === "function") {
-      window.reprintActiveTicket(ticketId);
+    var store = typeof window.getPosStore === "function" ? window.getPosStore() : null;
+    var activeList = store && Array.isArray(store.activeTickets) ? store.activeTickets : [];
+    var ticket = activeList.find(function (x) { return String(x.id) === String(ticketId); });
+
+    if (!ticket) {
+      if (typeof window.reprintActiveTicket === "function") {
+        window.reprintActiveTicket(ticketId);
+        return;
+      }
+      showMasukAlert("Data Tidak Ditemukan", "Tiket untuk dicetak ulang tidak ditemukan.");
       return;
     }
-    showMasukAlert("Info", "Fungsi cetak ulang belum tersedia.");
+
+    openEntryTicketPopup(ticket, Boolean(ticket.isMember));
+  };
+
+  window.closeMasukEditPanel = function closeMasukEditPanel() {
+    editingMasukTicketId = "";
+    var panel = document.getElementById("masukEditPanel");
+    if (panel) panel.classList.add("hidden");
   };
 
   window.triggerMasukEdit = function triggerMasukEdit(ticketId) {
-    if (typeof window.openEditActiveTicket === "function") {
-      window.openEditActiveTicket(ticketId);
+    ensureMasukActiveCard();
+    var store = typeof window.getPosStore === "function" ? window.getPosStore() : null;
+    var activeList = store && Array.isArray(store.activeTickets) ? store.activeTickets : [];
+    var ticket = activeList.find(function (x) { return String(x.id) === String(ticketId); });
+
+    if (!ticket) {
+      if (typeof window.openEditActiveTicket === "function") {
+        window.openEditActiveTicket(ticketId);
+        return;
+      }
+      showMasukAlert("Data Tidak Ditemukan", "Tiket untuk diedit tidak ditemukan.");
       return;
     }
-    showMasukAlert("Info", "Fungsi edit tiket belum tersedia.");
+
+    editingMasukTicketId = ticket.id;
+    var panel = document.getElementById("masukEditPanel");
+    if (!panel) return;
+    panel.classList.remove("hidden");
+
+    var codeEl = document.getElementById("masukEditCode");
+    var plateEl = document.getElementById("masukEditPlate");
+    var typeEl = document.getElementById("masukEditType");
+    var entryEl = document.getElementById("masukEditEntryDt");
+    var noteEl = document.getElementById("masukEditNote");
+
+    if (codeEl) codeEl.textContent = ticket.code || ticket.id;
+    if (plateEl) plateEl.value = ticket.plate || "";
+    if (typeEl) typeEl.value = String(ticket.vehicleType || ticket.type || "MOBIL").toUpperCase();
+    if (entryEl) entryEl.value = toMasukDatetimeLocal(ticket.entryAt || ticket.entryMs || Date.now());
+    if (noteEl) noteEl.value = ticket.note || "";
+
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  window.saveMasukEditPanel = function saveMasukEditPanel() {
+    if (!editingMasukTicketId) return;
+    var plate = (document.getElementById("masukEditPlate")?.value || "").trim().toUpperCase();
+    if (!plate) {
+      showMasukAlert("Plat Wajib Diisi", "Nomor polisi tidak boleh kosong.");
+      return;
+    }
+
+    var vehicleType = (document.getElementById("masukEditType")?.value || "MOBIL").toUpperCase();
+    var entryVal = document.getElementById("masukEditEntryDt")?.value;
+    var note = (document.getElementById("masukEditNote")?.value || "").trim();
+
+    var store = typeof window.getPosStore === "function" ? window.getPosStore() : null;
+    if (!store || !Array.isArray(store.activeTickets)) return;
+
+    var idx = store.activeTickets.findIndex(function (x) { return String(x.id) === String(editingMasukTicketId); });
+    if (idx === -1) return;
+
+    var duplicate = store.activeTickets.some(function (x, i) {
+      return i !== idx && String(x.plate || "").trim().toUpperCase() === plate;
+    });
+    if (duplicate) {
+      showMasukAlert("Plat Duplikat", "Plat " + plate + " sudah dipakai kendaraan aktif lain.");
+      return;
+    }
+
+    var parsedEntry = entryVal ? new Date(entryVal).getTime() : (store.activeTickets[idx].entryAt || Date.now());
+    var safeEntry = Number.isNaN(parsedEntry) ? (store.activeTickets[idx].entryAt || Date.now()) : parsedEntry;
+    var memberFlag = isMemberPlate(plate, store.settings?.members || "");
+
+    store.activeTickets[idx] = Object.assign({}, store.activeTickets[idx], {
+      plate: plate,
+      vehicleType: vehicleType,
+      type: vehicleType,
+      isMember: memberFlag,
+      entryAt: safeEntry,
+      entryMs: safeEntry,
+      note: note
+    });
+
+    if (typeof window.savePosStore === "function") {
+      window.savePosStore(store);
+    }
+
+    window.closeMasukEditPanel();
+    if (typeof window.refreshAllPosTabs === "function") {
+      window.refreshAllPosTabs();
+    } else {
+      renderMasukActiveList();
+    }
+    showMasukToast("Data tiket " + plate + " diperbarui");
   };
 
   window.triggerMasukDelete = function triggerMasukDelete(ticketId) {
-    if (typeof window.deleteActiveTicket === "function") {
-      window.deleteActiveTicket(ticketId);
+    var store = typeof window.getPosStore === "function" ? window.getPosStore() : null;
+    var activeList = store && Array.isArray(store.activeTickets) ? store.activeTickets : [];
+    var target = activeList.find(function (x) { return String(x.id) === String(ticketId); });
+    if (!target) {
+      if (typeof window.deleteActiveTicket === "function") {
+        window.deleteActiveTicket(ticketId);
+        return;
+      }
       return;
     }
-    showMasukAlert("Info", "Fungsi hapus tiket belum tersedia.");
+
+    var performDelete = function () {
+      var latest = typeof window.getPosStore === "function" ? window.getPosStore() : null;
+      if (!latest || !Array.isArray(latest.activeTickets)) return;
+      latest.activeTickets = latest.activeTickets.filter(function (x) { return String(x.id) !== String(ticketId); });
+      if (typeof window.savePosStore === "function") {
+        window.savePosStore(latest);
+      }
+      if (editingMasukTicketId === ticketId) {
+        window.closeMasukEditPanel();
+      }
+      if (typeof window.refreshAllPosTabs === "function") {
+        window.refreshAllPosTabs();
+      } else {
+        renderMasukActiveList();
+      }
+      showMasukToast("Tiket " + (target.plate || ticketId) + " dihapus");
+    };
+
+    if (typeof window.posConfirm === "function") {
+      window.posConfirm({
+        title: "Hapus Tiket Aktif",
+        message: "Hapus kendaraan " + (target.plate || ticketId) + " dari daftar sedang parkir?",
+        onConfirm: performDelete
+      });
+    } else if (confirm("Hapus kendaraan " + (target.plate || ticketId) + " dari daftar sedang parkir?")) {
+      performDelete();
+    }
   };
 
   function renderMasukActiveList() {
@@ -135,7 +352,7 @@
           '<div class="ticket-row" style="margin-bottom:8px;flex-direction:column;align-items:stretch;gap:8px;">' +
             '<div>' +
               '<div class="bold-md mono">' + (t.plate || "-") + ' <span class="badge">' + typeLabel + '</span>' + (t.isMember ? ' <span class="badge">Member</span>' : '') + '</div>' +
-              '<div class="muted-xs">' + (t.code || t.id) + ' • Masuk: ' + new Date(entryMs).toLocaleString("id-ID") + (t.note ? ' • ' + t.note : '') + '</div>' +
+              '<div class="muted-xs">' + (t.code || t.id) + ' • Masuk: ' + formatMasukDate(entryMs) + (t.note ? ' • ' + t.note : '') + '</div>' +
             '</div>' +
             '<div class="row-gap" style="flex-wrap:wrap;justify-content:flex-end;">' +
               '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukView(\'' + t.id + '\')">Lihat</button>' +
@@ -224,6 +441,8 @@
 
     if (typeof window.refreshAllPosTabs === "function") {
       window.refreshAllPosTabs();
+    } else {
+      renderMasukActiveList();
     }
     showMasukToast("Tiket masuk tersimpan: " + plate + (memberFlag ? " (Member)" : ""));
     openEntryTicketPopup(ticket, memberFlag);
