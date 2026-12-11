@@ -50,51 +50,87 @@ function ensureFirebaseCompat() {
 
 function ensureForgotPasswordCompatButton() {
   var loginForm = document.getElementById("login-form");
-  if (!loginForm || document.getElementById("btn-forgot-password-compat")) return;
+  var btn =
+    document.getElementById("btn-forgot-password-compat") ||
+    document.getElementById("btn-forgot-password");
 
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.id = "btn-forgot-password-compat";
-  btn.className = "btn btn-ghost btn-sm";
-  btn.textContent = "Lupa Password?";
-
-  var regBtn = document.getElementById("btn-go-register");
-  if (regBtn && regBtn.parentElement) {
-    regBtn.insertAdjacentElement("beforebegin", btn);
-  } else {
-    loginForm.appendChild(btn);
+  if (!btn && loginForm) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "btn-forgot-password-compat";
+    btn.className = "btn btn-ghost btn-sm";
+    btn.textContent = "Lupa Password?";
+    var regBtn = document.getElementById("btn-go-register");
+    if (regBtn && regBtn.parentElement) {
+      regBtn.insertAdjacentElement("beforebegin", btn);
+    } else {
+      loginForm.appendChild(btn);
+    }
   }
 
-  btn.addEventListener("click", async function () {
+  if (btn) {
+    btn.type = "button";
+    btn.style.pointerEvents = "auto";
+    btn.style.position = "relative";
+    btn.style.zIndex = "5";
+  }
+
+  if (window.__forgotDelegationBound) return;
+  window.__forgotDelegationBound = true;
+
+  document.addEventListener("click", function (ev) {
+    var target = ev.target && ev.target.closest
+      ? ev.target.closest("#btn-forgot-password-compat, #btn-forgot-password")
+      : null;
+    if (!target) return;
+
+    ev.preventDefault();
+    ev.stopPropagation();
+
     var email = (document.getElementById("login-email")?.value || "").trim();
     if (!email) {
-      notifyAuthInfo("Email Wajib Diisi", "Masukkan alamat email akun terlebih dahulu sebelum menekan Lupa Password.");
-      return;
-    }
-    if (!ensureFirebaseCompat()) {
-      notifyAuthInfo("Firebase Belum Siap", "Firebase SDK belum termuat di WebView.");
+      notifyAuthInfo(
+        "Email Wajib Diisi",
+        "Masukkan alamat email akun terlebih dahulu sebelum menekan Lupa Password."
+      );
       return;
     }
 
-    btn.disabled = true;
-    try {
-      await __fbAuth.sendPasswordResetEmail(email);
+    if (!ensureFirebaseCompat()) {
       notifyAuthInfo(
-        "Email Reset Terkirim",
-        "Tautan reset password telah dikirim ke " + email + ". Cek kotak masuk atau folder Spam."
+        "Firebase Belum Siap",
+        "Firebase SDK belum termuat di WebView.\nDetail: " +
+          (window.__fbScriptErr || "window.firebase kosong")
       );
-    } catch (err) {
-      notifyAuthInfo(
-        "Gagal Kirim Reset",
-        "Tidak dapat mengirim email reset password: " + (err && err.message ? err.message : String(err))
-      );
-    } finally {
-      btn.disabled = false;
+      return;
     }
+
+    target.disabled = true;
+    __fbAuth
+      .sendPasswordResetEmail(email)
+      .then(function () {
+        notifyAuthInfo(
+          "Email Reset Terkirim",
+          "Tautan reset password telah dikirim ke " +
+            email +
+            ". Cek kotak masuk atau folder Spam."
+        );
+      })
+      .catch(function (err) {
+        notifyAuthInfo(
+          "Gagal Kirim Reset",
+          "Tidak dapat mengirim email reset password: " +
+            (err && err.message ? err.message : String(err))
+        );
+      })
+      .finally(function () {
+        target.disabled = false;
+      });
   });
 }
 
 ensureFirebaseCompat();
+ensureForgotPasswordCompatButton();
 
 document.addEventListener("DOMContentLoaded", function () {
   switchAuthTab("login");
