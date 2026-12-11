@@ -1,11 +1,11 @@
 import {
-  registerMember,
-  loginUser,
   logoutUser,
   watchAuthState,
   watchAllMembersForAdmin,
   setMemberStatus
 } from "./firebase-auth.js";
+import { initLoginModule } from "./login.js";
+import { initDaftarModule } from "./daftar.js";
 
 const STATE_KEY = "eparkir_pos_state_v2";
 const SETTINGS_KEY = "eparkir_pos_settings_v2";
@@ -675,29 +675,15 @@ window.saveSettingsFromForm = saveSettingsFromForm;
 document.addEventListener("DOMContentLoaded", () => {
   switchAuthTab("login");
 
-  $("login-form")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      await loginUser($("login-email").value, $("login-password").value);
-    } catch (err) {
-      showAuthGate("Login gagal: " + err.message);
-    }
+  initLoginModule({
+    onError: (msg) => showAuthGate(msg),
+    onSwitchToRegister: () => switchAuthTab("register")
   });
 
-  $("register-form")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    try {
-      await registerMember({
-        name: $("reg-name").value,
-        email: $("reg-email").value,
-        password: $("reg-password").value,
-        plateNumber: $("reg-plate")?.value || "",
-        phone: $("reg-phone")?.value || ""
-      });
-      showAuthGate("Pendaftaran terkirim. Silakan tunggu persetujuan admin untuk login.");
-    } catch (err) {
-      showAuthGate("Pendaftaran gagal: " + err.message);
-    }
+  initDaftarModule({
+    onSuccess: (msg) => showAuthGate(msg),
+    onError: (msg) => showAuthGate(msg),
+    onSwitchToLogin: () => switchAuthTab("login")
   });
 
   $("logout-btn")?.addEventListener("click", async () => {
