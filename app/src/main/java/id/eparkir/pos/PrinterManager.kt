@@ -21,6 +21,8 @@ import android.util.Base64
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.OutputStream
 import java.lang.ref.WeakReference
 import java.util.UUID
@@ -96,6 +98,31 @@ class PrinterManager(
             isUsbReceiverRegistered = false
         }
         ioExecutor.shutdownNow()
+    }
+
+    fun getPrinterTargetsJson(): String {
+        val root = JSONObject()
+        root.put("hasUsb", usbManager.deviceList.values.isNotEmpty())
+
+        val btArray = JSONArray()
+        val btManager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val adapter = btManager?.adapter
+        val hasBtPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+        if (adapter != null && hasBtPerm) {
+            try {
+                adapter.bondedDevices?.forEach { dev ->
+                    val name = dev.name
+                    if (!name.isNullOrBlank()) {
+                        btArray.put(name)
+                    }
+                }
+            } catch (_: SecurityException) {
+            }
+        }
+        root.put("bluetoothDevices", btArray)
+        return root.toString()
     }
 
     fun printUsbBase64(base64Data: String): Boolean {
