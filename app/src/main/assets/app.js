@@ -6,6 +6,16 @@ import { initAdminPanel, hideAdminPanel } from "./admin-panel.js";
 import { $ } from "./storage.js";
 
 let pendingAuthStatus = "";
+let isHandlingInactiveSignOut = false;
+
+function notifyGateAlert(title, message) {
+  if (typeof window !== "undefined" && typeof window.posAlert === "function") {
+    window.posAlert({
+      title: title || "Akses Akun",
+      message: String(message || "")
+    });
+  }
+}
 
 function switchAuthTab(tabName) {
   const isLogin = tabName !== "register";
@@ -25,6 +35,16 @@ function showAuthGate(message = "") {
   switchAuthTab("login");
 }
 
+function refreshWorkspaceData() {
+  if (typeof refreshPosFromStorage === "function") {
+    refreshPosFromStorage();
+    return;
+  }
+  if (typeof window !== "undefined" && typeof window.refreshAllPosTabs === "function") {
+    window.refreshAllPosTabs();
+  }
+}
+
 function showParkingWorkspace(profile) {
   pendingAuthStatus = "";
   if ($("auth-view")) $("auth-view").classList.add("hidden");
@@ -36,7 +56,7 @@ function showParkingWorkspace(profile) {
   initPosOnce();
 
   if (profile.role === "admin") {
-    initAdminPanel(getPosSettings(), () => refreshPosFromStorage());
+    initAdminPanel(getPosSettings(), () => refreshWorkspaceData());
   } else {
     hideAdminPanel();
   }
@@ -64,18 +84,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("logout-btn")?.addEventListener("click", async () => {
     pendingAuthStatus = "";
-    await logoutUser();
+    if ($("auth-status-msg")) $("auth-status-msg").textContent = "";
+    hideAdminPanel();
+    try {
+      await logoutUser();
+    } catch (_) {}
+    showAuthGate("");
   });
 
   watchAuthState(async (profile) => {
     if (!profile) {
+      if (isHandlingInactiveSignOut) return;
       showAuthGate(pendingAuthStatus);
       return;
     }
 
     if (profile.role !== "admin" && profile.status !== "active") {
-      await logoutUser();
-      showAuthGate(`Akun berstatus "${profile.status || "pending"}". Hubungi admin untuk mengaktifkan.`);
+      const inactiveMsg = `Akun berstatus "${profile.status || "pending"}". Hubungi admin untuk mengaktifkan.`;
+      isHandlingInactiveSignOut = true;
+      hideAdminPanel();
+      try {
+        await logoutUser();
+      } catch (_) {}
+      isHandlingInactiveSignOut = false;
+      showAuthGate(inactiveMsg);
+      notifyGateAlert("Akun Belum Aktif", inactiveMsg);
       return;
     }
 
