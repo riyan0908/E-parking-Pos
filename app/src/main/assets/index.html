@@ -224,6 +224,24 @@
         <button type="button" onclick="sendCurrentPreviewToPrinter()" class="btn btn-accent">Cetak Sekarang</button>
       </div>
     </div>
+
+    <div id="posDialogModal" class="modal hidden" onclick="closePosDialog(event)">
+      <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="card-header">
+          <h3 id="posDialogTitle">Informasi</h3>
+          <button type="button" onclick="closePosDialog()" class="btn btn-ghost btn-sm">Tutup</button>
+        </div>
+        <div id="posDialogMessage" class="muted-xs" style="margin-bottom:10px;line-height:1.5;"></div>
+        <pre id="posDialogCode" class="receipt-preview mono hidden" style="max-height:220px;overflow:auto;margin-bottom:12px;"></pre>
+        <div id="posDialogActions" class="row-gap" style="justify-content:flex-end;">
+          <button type="button" id="posDialogCopyBtn" onclick="copyPosDialogCode()" class="btn btn-ghost btn-sm hidden">Salin</button>
+          <button type="button" id="posDialogCancelBtn" onclick="closePosDialog()" class="btn btn-ghost btn-sm hidden">Batal</button>
+          <button type="button" id="posDialogOkBtn" class="btn btn-primary btn-sm">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="posToastBanner" class="hidden" style="position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:999;background:var(--card-bg,#1e293b);color:inherit;border:1px solid currentColor;padding:8px 14px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.22);max-width:90%;text-align:center;"></div>
   </div>
 
   <script src="tariff.js"></script>
