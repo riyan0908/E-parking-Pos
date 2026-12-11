@@ -112,6 +112,14 @@
           <div class="field"><label for="inNote">Catatan (Opsional)</label><input id="inNote" type="text" placeholder="Contoh: Helm di jok / Box" class="input" /></div>
           <button type="button" onclick="handleTicketIn()" class="btn btn-primary btn-lg">Simpan &amp; Cetak Tiket Masuk</button>
         </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div class="card-header">
+            <h2>Data Kendaraan Masuk (Aktif)</h2>
+            <span class="sub-tag">Pegangan Tiket</span>
+          </div>
+          <div id="masukActiveTicketList" class="stack-sm"></div>
+        </div>
       </section>
 
       <section id="view-keluar" class="view hidden">
