@@ -1,6 +1,28 @@
 (function () {
   var editingMasukTicketId = "";
 
+  function pad2(n) {
+    return String(Math.max(0, Number(n) || 0)).padStart(2, "0");
+  }
+
+  function formatHmsDateTime(ms) {
+    var d = new Date(Number(ms) || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
+    return (
+      pad2(d.getDate()) +
+      "/" +
+      pad2(d.getMonth() + 1) +
+      "/" +
+      d.getFullYear() +
+      ", " +
+      pad2(d.getHours()) +
+      ":" +
+      pad2(d.getMinutes()) +
+      ":" +
+      pad2(d.getSeconds())
+    );
+  }
+
   function showMasukAlert(title, message, codeText) {
     if (typeof window.posAlert === "function") {
       var opts = {
@@ -28,7 +50,7 @@
     if (typeof window.formatShortDate === "function") {
       return window.formatShortDate(ms);
     }
-    return new Date(Number(ms) || Date.now()).toLocaleString("id-ID");
+    return formatHmsDateTime(ms);
   }
 
   function toMasukDatetimeLocal(ms) {
@@ -36,17 +58,19 @@
       return window.toLocalInputValue(ms);
     }
     var d = new Date(Number(ms) || Date.now());
-    var pad = function (n) { return String(n).padStart(2, "0"); };
+    if (isNaN(d.getTime())) d = new Date();
     return (
       d.getFullYear() +
       "-" +
-      pad(d.getMonth() + 1) +
+      pad2(d.getMonth() + 1) +
       "-" +
-      pad(d.getDate()) +
+      pad2(d.getDate()) +
       "T" +
-      pad(d.getHours()) +
+      pad2(d.getHours()) +
       ":" +
-      pad(d.getMinutes())
+      pad2(d.getMinutes()) +
+      ":" +
+      pad2(d.getSeconds())
     );
   }
 
@@ -115,7 +139,7 @@
       "No. Tiket : " + payload.code,
       "Plat No.  : " + payload.plate + (memberFlag ? " [MEMBER]" : ""),
       "Kendaraan : " + payload.type,
-      "Masuk     : " + formatMasukDate(payload.entryMs),
+      "Masuk     : " + formatHmsDateTime(payload.entryMs),
       payload.note ? "Catatan   : " + payload.note : "",
       divider(),
       center(footer)
@@ -179,7 +203,7 @@
           '<div class="field"><label for="masukEditType">Jenis Kendaraan</label><select id="masukEditType" class="input"><option value="MOTOR">Motor</option><option value="MOBIL">Mobil</option></select></div>' +
         '</div>' +
         '<div class="grid-2">' +
-          '<div class="field"><label for="masukEditEntryDt">Jam Masuk</label><input id="masukEditEntryDt" type="datetime-local" class="input mono" /></div>' +
+          '<div class="field"><label for="masukEditEntryDt">Jam Masuk</label><input id="masukEditEntryDt" type="datetime-local" step="1" class="input mono" /></div>' +
           '<div class="field"><label for="masukEditNote">Catatan</label><input id="masukEditNote" type="text" class="input" /></div>' +
         '</div>' +
         '<div class="row-gap" style="justify-content:flex-end;">' +
@@ -221,7 +245,7 @@
       "No. Tiket : " + (ticket.code || ticket.id),
       "Plat No.  : " + (ticket.plate || "-") + (ticket.isMember ? " [MEMBER]" : ""),
       "Jenis     : " + (ticket.vehicleType || ticket.type || "MOBIL"),
-      "Jam Masuk : " + formatMasukDate(entryMs),
+      "Jam Masuk : " + formatHmsDateTime(entryMs),
       "Durasi    : " + formatMasukDuration(Date.now() - entryMs),
       "Catatan   : " + (ticket.note || "-")
     ].join("\n");
@@ -277,6 +301,10 @@
     var typeEl = document.getElementById("masukEditType");
     var entryEl = document.getElementById("masukEditEntryDt");
     var noteEl = document.getElementById("masukEditNote");
+
+    if (entryEl && !entryEl.getAttribute("step")) {
+      entryEl.setAttribute("step", "1");
+    }
 
     if (codeEl) codeEl.textContent = ticket.code || ticket.id;
     if (plateEl) plateEl.value = ticket.plate || "";
@@ -507,6 +535,10 @@
     if (typeSel && typeSel.options.length === 0) {
       typeSel.innerHTML = '<option value="MOTOR">Motor</option><option value="MOBIL">Mobil</option>';
     }
+    var inManualEl = document.getElementById("inManualDt");
+    if (inManualEl && !inManualEl.getAttribute("step")) {
+      inManualEl.setAttribute("step", "1");
+    }
     window.toggleEntryTimeInput();
     renderMasukActiveList();
   };
@@ -514,6 +546,10 @@
   window.initTabMasuk = function initTabMasuk() {
     if (window.__tabMasukBound) return;
     window.__tabMasukBound = true;
+    var inManualEl = document.getElementById("inManualDt");
+    if (inManualEl && !inManualEl.getAttribute("step")) {
+      inManualEl.setAttribute("step", "1");
+    }
     window.renderTabMasuk();
   };
 })();
