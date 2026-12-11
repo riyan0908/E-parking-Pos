@@ -1,3 +1,12 @@
+import {
+  registerMember,
+  loginUser,
+  logoutUser,
+  watchAuthState,
+  watchAllMembersForAdmin,
+  setMemberStatus
+} from "./firebase-auth.js";
+
 const STATE_KEY = "eparkir_pos_state_v2";
 const SETTINGS_KEY = "eparkir_pos_settings_v2";
 
@@ -24,6 +33,12 @@ const DEFAULT_SETTINGS = {
 let settings = loadSettings();
 let posState = loadPosState();
 let activeCheckoutTicketId = null;
+let currentAuthProfile = null;
+let posInitialized = false;
+
+function $(id) {
+  return document.getElementById(id);
+}
 
 function loadSettings() {
   try {
@@ -104,11 +119,11 @@ function applyHeaderAndTheme() {
   document.body.classList.toggle("theme-dark", isDark);
   document.body.classList.toggle("theme-light", !isDark);
 
-  const themeBtn = document.getElementById("themeBtn");
+  const themeBtn = $("themeBtn");
   if (themeBtn) themeBtn.textContent = isDark ? "Terang" : "Gelap";
 
-  const titleEl = document.getElementById("headerBrandTitle");
-  const subEl = document.getElementById("headerLocationSub");
+  const titleEl = $("headerBrandTitle");
+  const subEl = $("headerLocationSub");
   if (titleEl) titleEl.textContent = (settings.appTitle || "E-PARKIR POS").toUpperCase();
 
   const locParts = [settings.buildingName, settings.streetAddress].map((x) => (x || "").trim()).filter(Boolean);
@@ -122,8 +137,8 @@ function toggleTheme() {
 
 function switchView(viewName) {
   ["masuk", "keluar", "rekap", "pengaturan"].forEach((v) => {
-    const sec = document.getElementById(`view-${v}`);
-    const nav = document.getElementById(`nav-${v}`);
+    const sec = $(`view-${v}`);
+    const nav = $(`nav-${v}`);
     if (sec) sec.classList.toggle("hidden", v !== viewName);
     if (nav) nav.classList.toggle("active", v === viewName);
   });
@@ -134,9 +149,9 @@ function switchView(viewName) {
 }
 
 function toggleEntryTimeInput() {
-  const mode = document.getElementById("inTimeMode").value;
-  const box = document.getElementById("inManualBox");
-  const inp = document.getElementById("inManualDt");
+  const mode = $("inTimeMode").value;
+  const box = $("inManualBox");
+  const inp = $("inManualDt");
   box.classList.toggle("hidden", mode !== "manual");
   if (mode === "manual" && !inp.value) {
     inp.value = toLocalInputValue(Date.now());
@@ -155,8 +170,8 @@ function populateVehicleSelects() {
     return `<option value="${key}">${t.label}</option>`;
   }).join("");
 
-  const inType = document.getElementById("inType");
-  const coType = document.getElementById("coType");
+  const inType = $("inType");
+  const coType = $("coType");
   const prevIn = inType ? inType.value : "MOTOR";
   const prevCo = coType ? coType.value : "MOTOR";
 
@@ -171,17 +186,17 @@ function populateVehicleSelects() {
 }
 
 function handleTicketIn() {
-  const plate = normalizePlate(document.getElementById("inPlate").value);
+  const plate = normalizePlate($("inPlate").value);
   if (!plate) {
     alert("Masukkan nomor polisi kendaraan.");
     return;
   }
 
-  const type = document.getElementById("inType").value || "MOTOR";
-  const mode = document.getElementById("inTimeMode").value;
-  const note = (document.getElementById("inNote").value || "").trim();
+  const type = $("inType").value || "MOTOR";
+  const mode = $("inTimeMode").value;
+  const note = ($("inNote").value || "").trim();
   const entryMs = mode === "manual"
-    ? fromLocalInputValue(document.getElementById("inManualDt").value)
+    ? fromLocalInputValue($("inManualDt").value)
     : Date.now();
 
   const member = isMemberPlate(plate, settings.members);
@@ -200,8 +215,8 @@ function handleTicketIn() {
   posState.active.unshift(ticket);
   savePosState();
 
-  document.getElementById("inPlate").value = "";
-  document.getElementById("inNote").value = "";
+  $("inPlate").value = "";
+  $("inNote").value = "";
 
   const receiptText = buildEntryTicketText(ticket, member);
   sendToNativePrinter(receiptText);
@@ -209,8 +224,8 @@ function handleTicketIn() {
 }
 
 function renderActiveTickets() {
-  const q = normalizePlate(document.getElementById("searchPlate")?.value || "");
-  const listEl = document.getElementById("activeTicketList");
+  const q = normalizePlate($("searchPlate")?.value || "");
+  const listEl = $("activeTicketList");
   if (!listEl) return;
 
   const now = Date.now();
@@ -253,15 +268,15 @@ function openCheckout(id) {
   if (!item) return;
 
   activeCheckoutTicketId = id;
-  document.getElementById("checkoutPanel").classList.remove("hidden");
-  document.getElementById("coCode").textContent = item.code;
-  document.getElementById("coPlate").value = item.plate;
-  document.getElementById("coType").value = item.type;
-  document.getElementById("coEntryDt").value = toLocalInputValue(item.entryMs);
-  document.getElementById("coExitDt").value = toLocalInputValue(Date.now());
-  document.getElementById("coLost").checked = false;
-  document.getElementById("coPayMethod").value = "TUNAI";
-  document.getElementById("coReceived").value = "";
+  $("checkoutPanel").classList.remove("hidden");
+  $("coCode").textContent = item.code;
+  $("coPlate").value = item.plate;
+  $("coType").value = item.type;
+  $("coEntryDt").value = toLocalInputValue(item.entryMs);
+  $("coExitDt").value = toLocalInputValue(Date.now());
+  $("coLost").checked = false;
+  $("coPayMethod").value = "TUNAI";
+  $("coReceived").value = "";
 
   recalculateCheckout();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -269,24 +284,24 @@ function openCheckout(id) {
 
 function closeCheckout() {
   activeCheckoutTicketId = null;
-  const panel = document.getElementById("checkoutPanel");
+  const panel = $("checkoutPanel");
   if (panel) panel.classList.add("hidden");
 }
 
 function recalculateCheckout() {
-  const plate = normalizePlate(document.getElementById("coPlate").value);
-  const type = document.getElementById("coType").value || "MOTOR";
-  const entryMs = fromLocalInputValue(document.getElementById("coEntryDt").value);
-  const exitMs = fromLocalInputValue(document.getElementById("coExitDt").value);
-  const isLost = Boolean(document.getElementById("coLost").checked);
+  const plate = normalizePlate($("coPlate").value);
+  const type = $("coType").value || "MOTOR";
+  const entryMs = fromLocalInputValue($("coEntryDt").value);
+  const exitMs = fromLocalInputValue($("coExitDt").value);
+  const isLost = Boolean($("coLost").checked);
   const isMember = isMemberPlate(plate, settings.members);
-  const payMethod = document.getElementById("coPayMethod").value;
+  const payMethod = $("coPayMethod").value;
 
   const calc = calculateParkingFee(type, entryMs, exitMs, { isLost, isMember });
-  document.getElementById("coDuration").textContent = `Durasi: ${calc.hours}j ${calc.mins}m`;
-  document.getElementById("coTotal").textContent = formatRupiah(calc.total);
+  $("coDuration").textContent = `Durasi: ${calc.hours}j ${calc.mins}m`;
+  $("coTotal").textContent = formatRupiah(calc.total);
 
-  const cashInput = document.getElementById("coReceived");
+  const cashInput = $("coReceived");
   if (payMethod !== "TUNAI") {
     cashInput.value = calc.total;
     cashInput.disabled = true;
@@ -296,7 +311,7 @@ function recalculateCheckout() {
 
   const received = Number(cashInput.value || 0);
   const change = Math.max(0, received - calc.total);
-  document.getElementById("coChange").textContent = formatRupiah(change);
+  $("coChange").textContent = formatRupiah(change);
 
   return { ...calc, plate, type, entryMs, exitMs, isLost, isMember, payMethod, received, change };
 }
@@ -364,9 +379,9 @@ function renderKpi() {
   const validTx = posState.completed.filter((r) => !r.voided);
   const revenue = validTx.reduce((sum, r) => sum + Number(r.total || 0), 0);
 
-  const aEl = document.getElementById("kpiActive");
-  const dEl = document.getElementById("kpiDone");
-  const rEl = document.getElementById("kpiRevenue");
+  const aEl = $("kpiActive");
+  const dEl = $("kpiDone");
+  const rEl = $("kpiRevenue");
 
   if (aEl) aEl.textContent = String(posState.active.length);
   if (dEl) dEl.textContent = String(validTx.length);
@@ -381,7 +396,7 @@ function renderReport() {
     byMethod[key] += Number(r.total || 0);
   });
 
-  const bdEl = document.getElementById("breakdownList");
+  const bdEl = $("breakdownList");
   if (bdEl) {
     bdEl.innerHTML = Object.entries(byMethod).map(([method, amt]) => `
       <div class="kpi-card">
@@ -391,7 +406,7 @@ function renderReport() {
     `).join("");
   }
 
-  const histEl = document.getElementById("historyList");
+  const histEl = $("historyList");
   if (!histEl) return;
 
   if (posState.completed.length === 0) {
@@ -466,22 +481,22 @@ function resetShiftConfirm() {
 }
 
 function loadSettingsToForm() {
-  document.getElementById("cfgAppTitle").value = settings.appTitle || "";
-  document.getElementById("cfgBuildingName").value = settings.buildingName || "";
-  document.getElementById("cfgStreetAddress").value = settings.streetAddress || "";
-  document.getElementById("cfgFooterNote").value = settings.footerNote || "";
-  document.getElementById("cfgPrinterMode").value = settings.printerMode || "AUTO";
-  document.getElementById("cfgPaperWidth").value = String(settings.paperWidth || 58);
-  document.getElementById("cfgBtFilter").value = settings.btFilter || "";
-  document.getElementById("cfgGraceMinutes").value = Number(settings.graceMinutes || 0);
-  document.getElementById("cfgAutoCut").checked = settings.autoCut !== false;
-  document.getElementById("cfgLostFee").value = Number(settings.lostFee != null ? settings.lostFee : 15000);
-  document.getElementById("cfgMembers").value = (settings.members || []).join(", ");
+  if ($("cfgAppTitle")) $("cfgAppTitle").value = settings.appTitle || "";
+  if ($("cfgBuildingName")) $("cfgBuildingName").value = settings.buildingName || "";
+  if ($("cfgStreetAddress")) $("cfgStreetAddress").value = settings.streetAddress || "";
+  if ($("cfgFooterNote")) $("cfgFooterNote").value = settings.footerNote || "";
+  if ($("cfgPrinterMode")) $("cfgPrinterMode").value = settings.printerMode || "AUTO";
+  if ($("cfgPaperWidth")) $("cfgPaperWidth").value = String(settings.paperWidth || 58);
+  if ($("cfgBtFilter")) $("cfgBtFilter").value = settings.btFilter || "";
+  if ($("cfgGraceMinutes")) $("cfgGraceMinutes").value = Number(settings.graceMinutes || 0);
+  if ($("cfgAutoCut")) $("cfgAutoCut").checked = settings.autoCut !== false;
+  if ($("cfgLostFee")) $("cfgLostFee").value = Number(settings.lostFee != null ? settings.lostFee : 15000);
+  if ($("cfgMembers")) $("cfgMembers").value = (settings.members || []).join(", ");
   renderTariffEditor();
 }
 
 function renderTariffEditor() {
-  const box = document.getElementById("tariffEditor");
+  const box = $("tariffEditor");
   if (!box) return;
 
   box.innerHTML = Object.keys(settings.tariffs).map((key) => {
@@ -509,18 +524,18 @@ function renderTariffEditor() {
 }
 
 function saveSettingsFromForm(showToast = false) {
-  settings.appTitle = (document.getElementById("cfgAppTitle").value || "E-PARKIR POS").trim();
-  settings.buildingName = (document.getElementById("cfgBuildingName").value || "").trim();
-  settings.streetAddress = (document.getElementById("cfgStreetAddress").value || "").trim();
-  settings.footerNote = (document.getElementById("cfgFooterNote").value || "").trim();
-  settings.printerMode = document.getElementById("cfgPrinterMode").value || "AUTO";
-  settings.paperWidth = Number(document.getElementById("cfgPaperWidth").value || 58);
-  settings.btFilter = (document.getElementById("cfgBtFilter").value || "").trim();
-  settings.graceMinutes = Math.max(0, Number(document.getElementById("cfgGraceMinutes").value || 0));
-  settings.autoCut = Boolean(document.getElementById("cfgAutoCut").checked);
-  settings.lostFee = Math.max(0, Number(document.getElementById("cfgLostFee").value || 0));
+  settings.appTitle = ($("cfgAppTitle")?.value || "E-PARKIR POS").trim();
+  settings.buildingName = ($("cfgBuildingName")?.value || "").trim();
+  settings.streetAddress = ($("cfgStreetAddress")?.value || "").trim();
+  settings.footerNote = ($("cfgFooterNote")?.value || "").trim();
+  settings.printerMode = $("cfgPrinterMode")?.value || "AUTO";
+  settings.paperWidth = Number($("cfgPaperWidth")?.value || 58);
+  settings.btFilter = ($("cfgBtFilter")?.value || "").trim();
+  settings.graceMinutes = Math.max(0, Number($("cfgGraceMinutes")?.value || 0));
+  settings.autoCut = Boolean($("cfgAutoCut")?.checked);
+  settings.lostFee = Math.max(0, Number($("cfgLostFee")?.value || 0));
 
-  const rawMembers = (document.getElementById("cfgMembers").value || "");
+  const rawMembers = ($("cfgMembers")?.value || "");
   settings.members = rawMembers
     .split(/[\n,]+/)
     .map((m) => normalizePlate(m))
@@ -546,12 +561,151 @@ function renderAll() {
   renderReport();
 }
 
+function showAuthGate(message = "") {
+  if ($("auth-view")) $("auth-view").classList.remove("hidden");
+  if ($("app-view")) $("app-view").classList.add("hidden");
+  if ($("auth-status-msg")) $("auth-status-msg").textContent = message;
+}
+
+function showParkingWorkspace(profile) {
+  if ($("auth-view")) $("auth-view").classList.add("hidden");
+  if ($("app-view")) $("app-view").classList.remove("hidden");
+  if ($("user-info-badge")) {
+    $("user-info-badge").textContent = `${profile.name || profile.email} • ${String(profile.role || "member").toUpperCase()}`;
+  }
+
+  if (!posInitialized) {
+    applyHeaderAndTheme();
+    populateVehicleSelects();
+    loadSettingsToForm();
+    renderAll();
+    posInitialized = true;
+  }
+
+  const isAdmin = profile.role === "admin";
+  if ($("admin-panel")) $("admin-panel").classList.toggle("hidden", !isAdmin);
+
+  if (isAdmin) {
+    watchAllMembersForAdmin(
+      (members) => {
+        const activePlates = members
+          .filter((m) => m.status === "active" && m.plateNumber)
+          .map((m) => normalizePlate(m.plateNumber))
+          .filter(Boolean);
+
+        if (activePlates.length) {
+          const merged = new Set([...(settings.members || []), ...activePlates]);
+          settings.members = Array.from(merged);
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        }
+
+        const listEl = $("members-list");
+        if (listEl) {
+          listEl.innerHTML = members.length
+            ? members.map((m) => `
+                <div class="ticket-row" style="margin-bottom:8px;">
+                  <div>
+                    <div class="bold-md">${m.name || "-"} <span class="badge">${m.role || "member"}</span></div>
+                    <div class="muted-xs mono">${m.email || "-"} • Plat: ${m.plateNumber || "-"} • Status: <b>${m.status || "pending"}</b></div>
+                  </div>
+                  ${
+                    m.role === "admin"
+                      ? ""
+                      : `<div class="row-gap">
+                          <button type="button" onclick="window.setMemberAccountStatus('${m.uid}', 'active')" class="btn btn-primary btn-sm">Aktifkan</button>
+                          <button type="button" onclick="window.setMemberAccountStatus('${m.uid}', 'suspended')" class="btn btn-danger btn-sm">Suspend</button>
+                        </div>`
+                  }
+                </div>
+              `).join("")
+            : `<div class="muted-xs">Belum ada anggota terdaftar.</div>`;
+        }
+      },
+      (newMember) => {
+        const msg = `Anggota baru mendaftar: ${newMember.name || newMember.email} (${newMember.plateNumber || "-"})`;
+        if ($("admin-notif-banner")) {
+          $("admin-notif-banner").textContent = msg;
+          $("admin-notif-banner").classList.remove("hidden");
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.showNotification === "function") {
+          window.AndroidBridge.showNotification("Pendaftaran Anggota E-Parkir", msg);
+        }
+      }
+    );
+  }
+}
+
+window.setMemberAccountStatus = async function (uid, nextStatus) {
+  try {
+    await setMemberStatus(uid, nextStatus);
+  } catch (err) {
+    alert("Gagal memperbarui status anggota: " + err.message);
+  }
+};
+
+window.toggleTheme = toggleTheme;
+window.switchView = switchView;
+window.toggleEntryTimeInput = toggleEntryTimeInput;
+window.handleTicketIn = handleTicketIn;
+window.openCheckout = openCheckout;
+window.closeCheckout = closeCheckout;
+window.recalculateCheckout = recalculateCheckout;
+window.handleCheckout = handleCheckout;
+window.reprintHistory = reprintHistory;
+window.voidHistory = voidHistory;
+window.exportCsv = exportCsv;
+window.exportJsonBackup = exportJsonBackup;
+window.resetShiftConfirm = resetShiftConfirm;
+window.saveSettingsFromForm = saveSettingsFromForm;
+
+document.addEventListener("DOMContentLoaded", () => {
+  $("login-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await loginUser($("login-email").value, $("login-password").value);
+    } catch (err) {
+      showAuthGate("Login gagal: " + err.message);
+    }
+  });
+
+  $("register-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await registerMember({
+        name: $("reg-name").value,
+        email: $("reg-email").value,
+        password: $("reg-password").value,
+        plateNumber: $("reg-plate")?.value || "",
+        phone: $("reg-phone")?.value || ""
+      });
+      showAuthGate("Pendaftaran terkirim. Silakan tunggu persetujuan admin untuk login.");
+    } catch (err) {
+      showAuthGate("Pendaftaran gagal: " + err.message);
+    }
+  });
+
+  $("logout-btn")?.addEventListener("click", async () => {
+    await logoutUser();
+  });
+
+  watchAuthState(async (profile) => {
+    currentAuthProfile = profile;
+    if (!profile) {
+      showAuthGate("");
+      return;
+    }
+
+    if (profile.role !== "admin" && profile.status !== "active") {
+      await logoutUser();
+      showAuthGate(`Akun berstatus "${profile.status || "pending"}". Hubungi admin untuk mengaktifkan.`);
+      return;
+    }
+
+    showParkingWorkspace(profile);
+  });
+});
+
 setInterval(() => {
-  const el = document.getElementById("clockDisplay");
+  const el = $("clockDisplay");
   if (el) el.textContent = new Date().toLocaleString("id-ID");
 }, 1000);
-
-applyHeaderAndTheme();
-populateVehicleSelects();
-loadSettingsToForm();
-renderAll();
