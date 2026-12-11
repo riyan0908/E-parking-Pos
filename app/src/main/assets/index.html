@@ -400,6 +400,22 @@
       var msg = document.getElementById("auth-status-msg");
       if (msg) msg.textContent = "Error Async: " + (e.reason && e.reason.message ? e.reason.message : e.reason);
     });
+
+    document.addEventListener("DOMContentLoaded", function () {
+      var form = document.getElementById("register-form");
+      if (!form) return;
+
+      form.addEventListener("submit", function (e) {
+        if (window.__daftarBoundByModule) return;
+        e.preventDefault();
+        var statusEl = document.getElementById("auth-status-msg");
+        var msg = "Modul daftar.js belum aktif di WebView.";
+        if (statusEl && statusEl.textContent) {
+          msg += "\nDetail: " + statusEl.textContent;
+        }
+        alert(msg);
+      });
+    });
   </script>
   <script type="module" src="./app.js"></script>
 </body>
