@@ -34,3 +34,4 @@ jobs:
         with:
           name: E-Parkir-Enterprise-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
