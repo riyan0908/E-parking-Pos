@@ -1,12 +1,18 @@
 import { registerMember, logoutUser } from "./firebase-auth.js";
 
-function showDaftarNotice(title, message) {
-  if (typeof window !== "undefined" && typeof window.posAlert === "function") {
-    window.posAlert({
-      title: title || "E-Parkir POS",
-      message: String(message || "")
-    });
-    return;
+function showDaftarNotice(title, message, asToast = false) {
+  if (typeof window !== "undefined") {
+    if (asToast && typeof window.posToast === "function") {
+      window.posToast(String(message || ""));
+      return;
+    }
+    if (typeof window.posAlert === "function") {
+      window.posAlert({
+        title: title || "E-Parkir POS",
+        message: String(message || "")
+      });
+      return;
+    }
   }
   alert(String(message || ""));
 }
@@ -27,7 +33,10 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin } = {}) {
     const name = document.getElementById("reg-name")?.value?.trim() || "";
     const email = document.getElementById("reg-email")?.value?.trim() || "";
     const password = document.getElementById("reg-password")?.value || "";
-    const plateNumber = (document.getElementById("reg-plate")?.value?.trim() || "").toUpperCase();
+    const plateNumber = (document.getElementById("reg-plate")?.value || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toUpperCase();
     const phone = document.getElementById("reg-phone")?.value?.trim() || "";
 
     if (!name || !email) {
@@ -57,7 +66,7 @@ export function initDaftarModule({ onSuccess, onError, onSwitchToLogin } = {}) {
       form.reset();
 
       const successMsg = "Pendaftaran berhasil! Silakan tunggu persetujuan admin sebelum login.";
-      showDaftarNotice("Pendaftaran Berhasil", successMsg);
+      showDaftarNotice("Pendaftaran Berhasil", successMsg, false);
 
       if (typeof onSuccess === "function") {
         onSuccess(successMsg);
