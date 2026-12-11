@@ -1,6 +1,7 @@
 (function () {
   var VALID_VIEWS = ["masuk", "keluar", "rekap", "pengaturan"];
   var STORAGE_KEY = "eparkir_pos_state_v1";
+  var pendingConfirmCallback = null;
 
   window.getPosStore = function getPosStore() {
     try {
@@ -62,6 +63,137 @@
     return "Rp " + val.toLocaleString("id-ID");
   };
 
+  window.posToast = function posToast(msg) {
+    var el = document.getElementById("posToastBanner");
+    if (!el) return;
+    el.textContent = String(msg || "");
+    el.classList.remove("hidden");
+    clearTimeout(window.__posToastTimer);
+    window.__posToastTimer = setTimeout(function () {
+      el.classList.add("hidden");
+    }, 2400);
+  };
+
+  window.closePosDialog = function closePosDialog(event) {
+    if (event && event.target && event.target.id !== "posDialogModal") return;
+    var modal = document.getElementById("posDialogModal");
+    if (modal) modal.classList.add("hidden");
+    if (typeof pendingConfirmCallback === "function") {
+      var cb = pendingConfirmCallback;
+      pendingConfirmCallback = null;
+      cb(false);
+    } else {
+      pendingConfirmCallback = null;
+    }
+  };
+
+  window.copyPosDialogCode = function copyPosDialogCode() {
+    var codeEl = document.getElementById("posDialogCode");
+    var text = codeEl ? codeEl.textContent || "" : "";
+    if (!text) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).then(function () {
+        window.posToast("Teks disalin ke clipboard");
+      }).catch(function () {
+        window.posToast("Gagal menyalin otomatis");
+      });
+    } else {
+      window.posToast("Salin manual dari kotak teks");
+    }
+  };
+
+  window.posAlert = function posAlert(optionsOrMessage, detailCode, titleText) {
+    var opts = typeof optionsOrMessage === "object" && optionsOrMessage !== null
+      ? optionsOrMessage
+      : {
+          title: titleText || "E-Parkir POS",
+          message: String(optionsOrMessage || ""),
+          code: detailCode || ""
+        };
+
+    pendingConfirmCallback = null;
+    var modal = document.getElementById("posDialogModal");
+    var titleEl = document.getElementById("posDialogTitle");
+    var msgEl = document.getElementById("posDialogMessage");
+    var codeEl = document.getElementById("posDialogCode");
+    var copyBtn = document.getElementById("posDialogCopyBtn");
+    var cancelBtn = document.getElementById("posDialogCancelBtn");
+    var okBtn = document.getElementById("posDialogOkBtn");
+
+    if (!modal || !okBtn) {
+      window.posToast(opts.message || "");
+      return;
+    }
+
+    if (titleEl) titleEl.textContent = opts.title || "E-Parkir POS";
+    if (msgEl) msgEl.textContent = opts.message || "";
+    if (codeEl) {
+      if (opts.code) {
+        codeEl.textContent = opts.code;
+        codeEl.classList.remove("hidden");
+      } else {
+        codeEl.textContent = "";
+        codeEl.classList.add("hidden");
+      }
+    }
+    if (copyBtn) copyBtn.classList.toggle("hidden", !opts.code);
+    if (cancelBtn) cancelBtn.classList.add("hidden");
+    okBtn.textContent = "OK";
+    okBtn.className = "btn btn-primary btn-sm";
+    okBtn.onclick = function () {
+      modal.classList.add("hidden");
+    };
+    modal.classList.remove("hidden");
+  };
+
+  window.posConfirm = function posConfirm(message, onConfirm, titleText) {
+    var modal = document.getElementById("posDialogModal");
+    var titleEl = document.getElementById("posDialogTitle");
+    var msgEl = document.getElementById("posDialogMessage");
+    var codeEl = document.getElementById("posDialogCode");
+    var copyBtn = document.getElementById("posDialogCopyBtn");
+    var cancelBtn = document.getElementById("posDialogCancelBtn");
+    var okBtn = document.getElementById("posDialogOkBtn");
+
+    if (!modal || !okBtn) {
+      if (typeof onConfirm === "function") onConfirm(true);
+      return;
+    }
+
+    pendingConfirmCallback = typeof onConfirm === "function" ? onConfirm : null;
+
+    if (titleEl) titleEl.textContent = titleText || "Konfirmasi";
+    if (msgEl) msgEl.textContent = String(message || "");
+    if (codeEl) {
+      codeEl.textContent = "";
+      codeEl.classList.add("hidden");
+    }
+    if (copyBtn) copyBtn.classList.add("hidden");
+    if (cancelBtn) {
+      cancelBtn.textContent = "Batal";
+      cancelBtn.classList.remove("hidden");
+      cancelBtn.onclick = function () {
+        modal.classList.add("hidden");
+        var cb = pendingConfirmCallback;
+        pendingConfirmCallback = null;
+        if (cb) cb(false);
+      };
+    }
+    okBtn.textContent = "Lanjutkan";
+    okBtn.className = "btn btn-danger btn-sm";
+    okBtn.onclick = function () {
+      modal.classList.add("hidden");
+      var cb = pendingConfirmCallback;
+      pendingConfirmCallback = null;
+      if (cb) cb(true);
+    };
+    modal.classList.remove("hidden");
+  };
+
+  window.alert = function (msg) {
+    window.posAlert(msg);
+  };
+
   window.buildReceiptText = function buildReceiptText(titleLabel) {
     var store = window.getPosStore();
     var s = store.settings;
@@ -98,7 +230,11 @@
       } catch (_) {}
     }
 
-    alert(payload);
+    window.posAlert({
+      title: "Struk Parkir",
+      message: "Pratinjau teks struk untuk dicetak:",
+      code: payload
+    });
   };
 
   window.testPrint = function testPrint() {
