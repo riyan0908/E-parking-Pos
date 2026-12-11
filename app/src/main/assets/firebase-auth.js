@@ -20,7 +20,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyANLaEyps9YAAIy5XpUelkTGvoWs7obH4Q",
+  apiKey: "AIzaSyA4eJuxUHka3Txq_Jj-whjSepvk0YsnC64",
   authDomain: "e-parkir-pos.firebaseapp.com",
   projectId: "e-parkir-pos",
   storageBucket: "e-parkir-pos.firebasestorage.app",
