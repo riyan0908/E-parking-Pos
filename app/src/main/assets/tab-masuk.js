@@ -57,10 +57,27 @@
     return hours + "j " + mins + "m";
   }
 
-  function isMemberPlate(plate, membersCsv) {
-    if (!plate || !membersCsv) return false;
+  function readMasukSettings() {
+    if (typeof window.getPosStore === "function") {
+      try {
+        var st = window.getPosStore();
+        if (st && st.settings) return st.settings;
+      } catch (_) {}
+    }
+    if (typeof window.loadSettings === "function") {
+      try {
+        return window.loadSettings() || {};
+      } catch (_) {}
+    }
+    return {};
+  }
+
+  function isMemberPlate(plate, membersCsvOrArr) {
+    if (!plate || !membersCsvOrArr) return false;
     var cleanTarget = String(plate).replace(/\s+/g, "").toUpperCase();
-    var list = String(membersCsv).split(",");
+    var list = Array.isArray(membersCsvOrArr)
+      ? membersCsvOrArr
+      : String(membersCsvOrArr).split(",");
     for (var i = 0; i < list.length; i++) {
       var cleanItem = String(list[i] || "").trim().replace(/\s+/g, "").toUpperCase();
       if (cleanItem && cleanItem === cleanTarget) return true;
@@ -68,34 +85,70 @@
     return false;
   }
 
-  function buildTicketEntryPayload(ticket) {
+  function buildFallbackEntryTicket(payload, memberFlag) {
+    var s = readMasukSettings();
+    var width = Number(s.paperWidth) === 80 ? 48 : 32;
+    var center = typeof window.centerLine === "function"
+      ? function (txt) { return window.centerLine(txt, width); }
+      : function (txt) {
+          var clean = String(txt || "").trim();
+          if (!clean) return "";
+          if (clean.length >= width) return clean.slice(0, width);
+          return " ".repeat(Math.floor((width - clean.length) / 2)) + clean;
+        };
+    var divider = typeof window.dividerLine === "function"
+      ? function () { return window.dividerLine(width, "-"); }
+      : function () { return "-".repeat(Math.max(16, width)); };
+
+    var appTitle = String(s.appTitle || "E-PARKIR POS").trim().toUpperCase();
+    var building = String(s.buildingName || "").trim();
+    var address = String(s.streetAddress || "").trim();
+    var footer = String(s.footerNote || "Simpan tiket saat keluar").trim();
+
+    var lines = [
+      center(appTitle),
+      building ? center(building) : "",
+      address ? center(address) : "",
+      divider(),
+      center("TIKET MASUK KENDARAAN"),
+      divider(),
+      "No. Tiket : " + payload.code,
+      "Plat No.  : " + payload.plate + (memberFlag ? " [MEMBER]" : ""),
+      "Kendaraan : " + payload.type,
+      "Masuk     : " + formatMasukDate(payload.entryMs),
+      payload.note ? "Catatan   : " + payload.note : "",
+      divider(),
+      center(footer)
+    ];
+
+    return lines.filter(Boolean).join("\n");
+  }
+
+  function buildTicketEntryPayload(ticket, memberFlag) {
     var entryMs = ticket.entryAt || ticket.entryMs || Date.now();
     var vType = String(ticket.vehicleType || ticket.type || "MOBIL").toUpperCase();
-    var memberFlag = Boolean(ticket.isMember);
+    var isMember = typeof memberFlag === "boolean" ? memberFlag : Boolean(ticket.isMember);
     var payload = {
       code: ticket.code || ticket.id,
       plate: ticket.plate || "-",
       type: vType,
-      isMember: memberFlag,
+      isMember: isMember,
       note: ticket.note || "",
       entryMs: entryMs
     };
-    var text = typeof window.buildEntryTicketText === "function"
-      ? window.buildEntryTicketText(payload, memberFlag)
-      : [
-          "TIKET MASUK KENDARAAN",
-          "No. Tiket : " + payload.code,
-          "Plat No.  : " + payload.plate + (memberFlag ? " [MEMBER]" : ""),
-          "Kendaraan : " + payload.type,
-          "Masuk     : " + formatMasukDate(entryMs),
-          payload.note ? "Catatan   : " + payload.note : ""
-        ].filter(Boolean).join("\n");
-    return text;
+
+    if (typeof window.buildEntryTicketText === "function") {
+      try {
+        var built = window.buildEntryTicketText(payload, isMember);
+        if (built && String(built).trim()) return built;
+      } catch (_) {}
+    }
+
+    return buildFallbackEntryTicket(payload, isMember);
   }
 
   function openEntryTicketPopup(ticket, memberFlag) {
-    var copyTicket = Object.assign({}, ticket, { isMember: Boolean(memberFlag) });
-    var receiptText = buildTicketEntryPayload(copyTicket);
+    var receiptText = buildTicketEntryPayload(ticket, memberFlag);
 
     if (typeof window.openPreviewModal === "function") {
       window.openPreviewModal(receiptText);
@@ -214,7 +267,7 @@
       return;
     }
 
-    editingMasukTicketId = ticket.id;
+    editingMasukTicketId = String(ticket.id);
     var panel = document.getElementById("masukEditPanel");
     if (!panel) return;
     panel.classList.remove("hidden");
@@ -306,7 +359,7 @@
       if (typeof window.savePosStore === "function") {
         window.savePosStore(latest);
       }
-      if (editingMasukTicketId === ticketId) {
+      if (String(editingMasukTicketId) === String(ticketId)) {
         window.closeMasukEditPanel();
       }
       if (typeof window.refreshAllPosTabs === "function") {
@@ -348,6 +401,7 @@
         var entryMs = t.entryMs || t.entryAt || Date.now();
         var vType = String(t.vehicleType || t.type || "MOBIL").toUpperCase();
         var typeLabel = vType === "MOTOR" ? "Motor" : "Mobil";
+        var safeId = String(t.id).replace(/'/g, "");
         return (
           '<div class="ticket-row" style="margin-bottom:8px;flex-direction:column;align-items:stretch;gap:8px;">' +
             '<div>' +
@@ -355,10 +409,10 @@
               '<div class="muted-xs">' + (t.code || t.id) + ' • Masuk: ' + formatMasukDate(entryMs) + (t.note ? ' • ' + t.note : '') + '</div>' +
             '</div>' +
             '<div class="row-gap" style="flex-wrap:wrap;justify-content:flex-end;">' +
-              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukView(\'' + t.id + '\')">Lihat</button>' +
-              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukReprint(\'' + t.id + '\')">Cetak Ulang</button>' +
-              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukEdit(\'' + t.id + '\')">Edit</button>' +
-              '<button type="button" class="btn btn-sm btn-danger" onclick="triggerMasukDelete(\'' + t.id + '\')">Hapus</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukView(\'' + safeId + '\')">Lihat</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukReprint(\'' + safeId + '\')">Cetak Ulang</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="triggerMasukEdit(\'' + safeId + '\')">Edit</button>' +
+              '<button type="button" class="btn btn-sm btn-danger" onclick="triggerMasukDelete(\'' + safeId + '\')">Hapus</button>' +
             '</div>' +
           '</div>'
         );
