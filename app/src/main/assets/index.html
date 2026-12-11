@@ -8,7 +8,7 @@
 </head>
 <body class="theme-light">
 
-  <!-- GERBANG LOGIN & DAFTAR ANGGOTA (TERPISAH TAB) -->
+  <!-- GERBANG LOGIN & DAFTAR ANGGOTA (PINDAH VIA TOMBOL BAWAH) -->
   <section id="auth-view" class="container" style="max-width:480px;padding-top:24px;">
     <div class="card">
       <div class="card-header">
@@ -16,16 +16,6 @@
           <div class="brand">E-PARKIR POS</div>
           <div class="muted-xs">Akses Akun Anggota &amp; Admin</div>
         </div>
-        <span class="sub-tag">Firebase</span>
-      </div>
-
-      <div class="grid-2" style="margin-bottom:14px;">
-        <button type="button" id="tab-auth-login" onclick="switchAuthTab('login')" class="btn btn-primary btn-sm">
-          Login
-        </button>
-        <button type="button" id="tab-auth-register" onclick="switchAuthTab('register')" class="btn btn-ghost btn-sm">
-          Daftar Anggota
-        </button>
       </div>
 
       <div id="auth-status-msg" class="muted-xs" style="margin-bottom:12px;color:var(--accent);"></div>
