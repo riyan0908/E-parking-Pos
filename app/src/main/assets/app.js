@@ -135,6 +135,18 @@ function toggleTheme() {
   saveSettings();
 }
 
+function switchAuthTab(tabName) {
+  const isLogin = tabName !== "register";
+  $("login-form")?.classList.toggle("hidden", !isLogin);
+  $("register-form")?.classList.toggle("hidden", isLogin);
+
+  $("tab-auth-login")?.classList.toggle("btn-primary", isLogin);
+  $("tab-auth-login")?.classList.toggle("btn-ghost", !isLogin);
+
+  $("tab-auth-register")?.classList.toggle("btn-primary", !isLogin);
+  $("tab-auth-register")?.classList.toggle("btn-ghost", isLogin);
+}
+
 function switchView(viewName) {
   ["masuk", "keluar", "rekap", "pengaturan"].forEach((v) => {
     const sec = $(`view-${v}`);
@@ -565,6 +577,7 @@ function showAuthGate(message = "") {
   if ($("auth-view")) $("auth-view").classList.remove("hidden");
   if ($("app-view")) $("app-view").classList.add("hidden");
   if ($("auth-status-msg")) $("auth-status-msg").textContent = message;
+  switchAuthTab("login");
 }
 
 function showParkingWorkspace(profile) {
@@ -643,6 +656,7 @@ window.setMemberAccountStatus = async function (uid, nextStatus) {
   }
 };
 
+window.switchAuthTab = switchAuthTab;
 window.toggleTheme = toggleTheme;
 window.switchView = switchView;
 window.toggleEntryTimeInput = toggleEntryTimeInput;
@@ -659,6 +673,8 @@ window.resetShiftConfirm = resetShiftConfirm;
 window.saveSettingsFromForm = saveSettingsFromForm;
 
 document.addEventListener("DOMContentLoaded", () => {
+  switchAuthTab("login");
+
   $("login-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
