@@ -17,14 +17,27 @@
     );
   }
 
-  function computeBill(ticket, settings) {
-    var isLost = Boolean(document.getElementById("coLost")?.checked);
+  function getCheckoutTimestamps(ticket) {
     var entryVal = document.getElementById("coEntryDt")?.value;
     var exitVal = document.getElementById("coExitDt")?.value;
 
     var startTs = entryVal ? new Date(entryVal).getTime() : Number(ticket.entryAt || Date.now());
     var endTs = exitVal ? new Date(exitVal).getTime() : Date.now();
-    var diffMs = Math.max(0, (Number.isNaN(endTs) ? Date.now() : endTs) - (Number.isNaN(startTs) ? Date.now() : startTs));
+
+    var safeStart = Number.isNaN(startTs) ? Number(ticket.entryAt || Date.now()) : startTs;
+    var safeEnd = Number.isNaN(endTs) ? Date.now() : endTs;
+
+    return {
+      startTs: safeStart,
+      endTs: safeEnd,
+      diffMs: Math.max(0, safeEnd - safeStart)
+    };
+  }
+
+  function computeBill(ticket, settings) {
+    var isLost = Boolean(document.getElementById("coLost")?.checked);
+    var times = getCheckoutTimestamps(ticket);
+    var diffMs = times.diffMs;
 
     var totalMinutes = Math.floor(diffMs / 60000);
     var hoursPart = Math.floor(totalMinutes / 60);
@@ -54,6 +67,8 @@
     var totalFee = parkingFee + (isLost ? lostFee : 0);
 
     return {
+      startTs: times.startTs,
+      endTs: times.endTs,
       hoursPart: hoursPart,
       minsPart: minsPart,
       isLost: isLost,
@@ -99,6 +114,7 @@
     var entryEl = document.getElementById("coEntryDt");
     var exitEl = document.getElementById("coExitDt");
     var lostEl = document.getElementById("coLost");
+    var recEl = document.getElementById("coReceived");
 
     if (codeEl) codeEl.textContent = ticket.id;
     if (plateEl) plateEl.value = ticket.plate || "";
@@ -111,6 +127,7 @@
     if (entryEl) entryEl.value = toDatetimeLocalValue(ticket.entryAt);
     if (exitEl) exitEl.value = toDatetimeLocalValue(Date.now());
     if (lostEl) lostEl.checked = false;
+    if (recEl) recEl.value = "";
 
     window.recalculateCheckout();
   };
@@ -140,7 +157,10 @@
 
   window.handleCheckout = function handleCheckout() {
     if (!currentCheckoutId) {
-      alert("Pilih kendaraan aktif terlebih dahulu.");
+      window.posAlert({
+        title: "Belum Ada Tiket Dipilih",
+        message: "Pilih kendaraan aktif terlebih dahulu sebelum memproses pembayaran."
+      });
       return;
     }
 
@@ -150,9 +170,20 @@
 
     var ticket = store.activeTickets[idx];
     var bill = computeBill(ticket, store.settings);
+    var payMethod = document.getElementById("coPayMethod")?.value || "TUNAI";
+    var rawReceived = document.getElementById("coReceived")?.value;
+    var receivedVal = Number(rawReceived) || 0;
+
+    if (payMethod === "TUNAI" && rawReceived !== "" && receivedVal < bill.fee) {
+      window.posAlert({
+        title: "Uang Kurang",
+        message: "Uang diterima (" + window.formatRupiah(receivedVal) + ") masih kurang dari tagihan (" + window.formatRupiah(bill.fee) + ")."
+      });
+      return;
+    }
+
     var updatedPlate = (document.getElementById("coPlate")?.value || ticket.plate || "").trim().toUpperCase();
     var updatedType = document.getElementById("coType")?.value || ticket.vehicleType || "MOBIL";
-    var payMethod = document.getElementById("coPayMethod")?.value || "TUNAI";
 
     store.activeTickets.splice(idx, 1);
     var completed = Object.assign({}, ticket, {
@@ -161,7 +192,10 @@
       payMethod: payMethod,
       isLostTicket: bill.isLost,
       lostNote: bill.isLost ? bill.lostNote : "",
-      exitAt: Date.now(),
+      entryAt: bill.startTs,
+      exitAt: bill.endTs,
+      received: receivedVal,
+      change: Math.max(0, receivedVal - bill.fee),
       fee: bill.fee
     });
     store.completedTickets.push(completed);
@@ -170,7 +204,15 @@
     currentCheckoutId = "";
     window.closeCheckout();
     window.refreshAllPosTabs();
-    alert("Pembayaran selesai untuk " + completed.plate + " (" + window.formatRupiah(completed.fee) + ")");
+
+    if (typeof window.posToast === "function") {
+      window.posToast("Pembayaran " + completed.plate + " (" + window.formatRupiah(completed.fee) + ") selesai");
+    } else {
+      window.posAlert({
+        title: "Pembayaran Berhasil",
+        message: "Pembayaran selesai untuk " + completed.plate + " (" + window.formatRupiah(completed.fee) + ")."
+      });
+    }
   };
 
   window.renderActiveTickets = function renderActiveTickets() {
