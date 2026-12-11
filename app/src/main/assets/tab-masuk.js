@@ -31,6 +31,37 @@
     return false;
   }
 
+  function openEntryTicketPopup(ticket, memberFlag) {
+    var ticketPayload = {
+      code: ticket.code || ticket.id,
+      plate: ticket.plate,
+      type: ticket.vehicleType || ticket.type || "MOBIL",
+      isMember: Boolean(memberFlag),
+      note: ticket.note || "",
+      entryMs: ticket.entryAt || ticket.entryMs || Date.now()
+    };
+
+    var receiptText = typeof window.buildEntryTicketText === "function"
+      ? window.buildEntryTicketText(ticketPayload, memberFlag)
+      : [
+          "TIKET MASUK KENDARAAN",
+          "No. Tiket : " + ticketPayload.code,
+          "Plat No.  : " + ticketPayload.plate + (memberFlag ? " [MEMBER]" : ""),
+          "Kendaraan : " + ticketPayload.type,
+          "Masuk     : " + new Date(ticketPayload.entryMs).toLocaleString("id-ID"),
+          ticketPayload.note ? "Catatan   : " + ticketPayload.note : ""
+        ].filter(Boolean).join("\n");
+
+    if (typeof window.openPreviewModal === "function") {
+      window.openPreviewModal(receiptText);
+      return;
+    }
+
+    if (typeof window.sendToNativePrinter === "function") {
+      window.sendToNativePrinter(receiptText);
+    }
+  }
+
   window.toggleEntryTimeInput = function toggleEntryTimeInput() {
     var mode = document.getElementById("inTimeMode")?.value || "auto";
     var box = document.getElementById("inManualBox");
@@ -57,7 +88,11 @@
     var entryAt = mode === "manual" && manualDt ? new Date(manualDt).getTime() : Date.now();
     if (!entryAt || Number.isNaN(entryAt)) entryAt = Date.now();
 
-    var store = window.getPosStore();
+    var store = typeof window.getPosStore === "function"
+      ? window.getPosStore()
+      : { activeTickets: [], settings: {} };
+    if (!Array.isArray(store.activeTickets)) store.activeTickets = [];
+
     var alreadyActive = store.activeTickets.some(function (t) {
       return String(t.plate || "").trim().toUpperCase() === plate;
     });
@@ -71,18 +106,24 @@
     }
 
     var memberFlag = isMemberPlate(plate, store.settings?.members || "");
+    var ticketId = "PKR-" + Date.now();
     var ticket = {
-      id: "PKR-" + Date.now(),
+      id: ticketId,
+      code: ticketId,
       plate: plate,
       vehicleType: vehicleType,
+      type: vehicleType,
       entryMode: mode,
       isMember: memberFlag,
       note: note,
-      entryAt: entryAt
+      entryAt: entryAt,
+      entryMs: entryAt
     };
 
     store.activeTickets.push(ticket);
-    window.savePosStore(store);
+    if (typeof window.savePosStore === "function") {
+      window.savePosStore(store);
+    }
 
     var plateEl = document.getElementById("inPlate");
     var noteEl = document.getElementById("inNote");
@@ -94,8 +135,11 @@
     if (manualEl) manualEl.value = "";
     window.toggleEntryTimeInput();
 
-    window.refreshAllPosTabs();
+    if (typeof window.refreshAllPosTabs === "function") {
+      window.refreshAllPosTabs();
+    }
     showMasukToast("Tiket masuk tersimpan: " + plate + (memberFlag ? " (Member)" : ""));
+    openEntryTicketPopup(ticket, memberFlag);
   };
 
   window.renderTabMasuk = function renderTabMasuk() {
