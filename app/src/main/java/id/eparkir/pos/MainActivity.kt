@@ -22,6 +22,7 @@ class MainActivity : AppCompatActivity(), PosEventListener {
     private lateinit var webView: WebView
     private lateinit var printerManager: PrinterManager
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var backCallback: OnBackPressedCallback? = null
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -77,11 +78,10 @@ class MainActivity : AppCompatActivity(), PosEventListener {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        val cb = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (!::webView.isInitialized) {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                    finish()
                     return
                 }
                 webView.evaluateJavascript(
@@ -103,18 +103,22 @@ class MainActivity : AppCompatActivity(), PosEventListener {
                     })();
                     """.trimIndent()
                 ) { result ->
-                    val handledInUi = result?.contains("MODAL_CLOSED") == true || result?.contains("DIALOG_CLOSED") == true
+                    val handledInUi = result?.contains("MODAL_CLOSED") == true ||
+                        result?.contains("DIALOG_CLOSED") == true
                     if (handledInUi) return@evaluateJavascript
 
                     if (webView.canGoBack()) {
                         webView.goBack()
                     } else {
                         isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
+                        remove()
+                        finish()
                     }
                 }
             }
-        })
+        }
+        backCallback = cb
+        onBackPressedDispatcher.addCallback(this, cb)
     }
 
     private fun requestRuntimePermissions() {
@@ -154,6 +158,8 @@ class MainActivity : AppCompatActivity(), PosEventListener {
     }
 
     override fun onDestroy() {
+        backCallback?.remove()
+        backCallback = null
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
         if (::printerManager.isInitialized) {
