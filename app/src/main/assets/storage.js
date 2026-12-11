@@ -1,11 +1,13 @@
 export const STATE_KEY = "eparkir_pos_state_v2";
 export const SETTINGS_KEY = "eparkir_pos_settings_v2";
+const LEGACY_STATE_KEY = "eparkir_pos_state_v1";
 
 export const DEFAULT_SETTINGS = {
   appTitle: "E-PARKIR POS",
   buildingName: "",
   streetAddress: "",
   footerNote: "Simpan tiket saat keluar • Kehilangan tiket kena denda",
+  lostNote: "",
   printerMode: "AUTO",
   paperWidth: 58,
   btFilter: "",
@@ -40,12 +42,52 @@ export function loadSettings() {
         }
       };
     }
+
+    const legacyRaw = localStorage.getItem(LEGACY_STATE_KEY);
+    if (legacyRaw) {
+      const legacyParsed = JSON.parse(legacyRaw);
+      const legacySettings = legacyParsed && legacyParsed.settings ? legacyParsed.settings : null;
+      if (legacySettings) {
+        const membersArr = Array.isArray(legacySettings.members)
+          ? legacySettings.members
+          : String(legacySettings.members || "")
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+
+        return {
+          ...DEFAULT_SETTINGS,
+          ...legacySettings,
+          members: membersArr,
+          tariffs: {
+            ...DEFAULT_SETTINGS.tariffs,
+            MOTOR: {
+              ...DEFAULT_SETTINGS.tariffs.MOTOR,
+              first: Number(legacySettings.motorFirstRate ?? legacySettings.rateMotor ?? DEFAULT_SETTINGS.tariffs.MOTOR.first),
+              next: Number(legacySettings.motorNextRate ?? DEFAULT_SETTINGS.tariffs.MOTOR.next)
+            },
+            MOBIL: {
+              ...DEFAULT_SETTINGS.tariffs.MOBIL,
+              first: Number(legacySettings.carFirstRate ?? legacySettings.rateMobil ?? DEFAULT_SETTINGS.tariffs.MOBIL.first),
+              next: Number(legacySettings.carNextRate ?? DEFAULT_SETTINGS.tariffs.MOBIL.next)
+            },
+            ...(legacySettings.tariffs || {})
+          }
+        };
+      }
+    }
   } catch (_) {}
+
   return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
 }
 
 export function saveSettingsToStorage(settings) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 export function loadPosState() {
@@ -60,12 +102,29 @@ export function loadPosState() {
         shiftStartedAt: Number(parsed.shiftStartedAt || Date.now())
       };
     }
+
+    const legacyRaw = localStorage.getItem(LEGACY_STATE_KEY);
+    if (legacyRaw) {
+      const legacyParsed = JSON.parse(legacyRaw);
+      return {
+        active: Array.isArray(legacyParsed.activeTickets) ? legacyParsed.activeTickets : [],
+        completed: Array.isArray(legacyParsed.completedTickets) ? legacyParsed.completedTickets : [],
+        seq: Number(legacyParsed.seq || 1),
+        shiftStartedAt: Number(legacyParsed.shiftStartedAt || Date.now())
+      };
+    }
   } catch (_) {}
+
   return { active: [], completed: [], seq: 1, shiftStartedAt: Date.now() };
 }
 
 export function savePosStateToStorage(posState) {
-  localStorage.setItem(STATE_KEY, JSON.stringify(posState));
+  try {
+    localStorage.setItem(STATE_KEY, JSON.stringify(posState));
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 export function formatRupiah(amount) {
@@ -88,4 +147,16 @@ export function fromLocalInputValue(val) {
   if (!val) return Date.now();
   const ms = new Date(val).getTime();
   return Number.isNaN(ms) ? Date.now() : ms;
+}
+
+if (typeof window !== "undefined") {
+  window.DEFAULT_SETTINGS = DEFAULT_SETTINGS;
+  window.loadSettings = loadSettings;
+  window.saveSettingsToStorage = saveSettingsToStorage;
+  window.loadPosState = loadPosState;
+  window.savePosStateToStorage = savePosStateToStorage;
+  window.formatRupiah = formatRupiah;
+  window.formatShortDate = formatShortDate;
+  window.toLocalInputValue = toLocalInputValue;
+  window.fromLocalInputValue = fromLocalInputValue;
 }
