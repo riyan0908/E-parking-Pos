@@ -8,11 +8,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -55,8 +53,7 @@ class MainActivity : AppCompatActivity() {
         printerManager = PrinterManager(
             activity = this,
             webViewProvider = { if (::webView.isInitialized) webView else null }
-        )
-        printerManager.register()
+        ).also { it.register() }
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -64,45 +61,11 @@ class MainActivity : AppCompatActivity() {
             settings.allowFileAccess = true
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             webViewClient = WebViewClient()
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(
-                    view: WebView?,
-                    callback: ValueCallback<Array<Uri>>?,
-                    fileChooserParams: FileChooserParams?
-                ): Boolean {
-                    filePathCallback?.onReceiveValue(null)
-                    filePathCallback = callback
-
-                    val acceptTypes = fileChooserParams?.acceptTypes
-                        ?.filter { it.isNotBlank() }
-                        ?.toTypedArray()
-
-                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = if (!acceptTypes.isNullOrEmpty() && acceptTypes.size == 1) {
-                            acceptTypes[0]
-                        } else {
-                            "image/*"
-                        }
-                        if (!acceptTypes.isNullOrEmpty() && acceptTypes.size > 1) {
-                            putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes)
-                        }
-                    }
-
-                    return try {
-                        fileChooserLauncher.launch(Intent.createChooser(intent, "Pilih Logo Gedung"))
-                        true
-                    } catch (e: Exception) {
-                        filePathCallback = null
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Gagal membuka pemilih file: ${e.message}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        false
-                    }
-                }
-            }
+            webChromeClient = PosWebChromeClient(
+                activity = this@MainActivity,
+                launcher = fileChooserLauncher,
+                onCallbackAssigned = { cb -> filePathCallback = cb }
+            )
             addJavascriptInterface(PrinterBridge(printerManager), "AndroidPrinter")
             loadUrl("file:///android_asset/index.html")
         }
