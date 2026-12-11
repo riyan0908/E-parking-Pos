@@ -1,6 +1,7 @@
 package id.eparkir.pos
 
 import android.Manifest
+import android.app.Activity
 import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -15,15 +16,18 @@ import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -35,8 +39,32 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var usbManager: UsbManager
     private var pendingUsbBytes: ByteArray? = null
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private val actionUsbPermission = "id.eparkir.pos.USB_PERMISSION"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val callback = filePathCallback
+        filePathCallback = null
+        if (callback == null) return@registerForActivityResult
+
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val clipData = result.data?.clipData
+            val singleUri = result.data?.data
+            val results: Array<Uri>? = when {
+                clipData != null && clipData.itemCount > 0 -> {
+                    Array(clipData.itemCount) { idx -> clipData.getItemAt(idx).uri }
+                }
+                singleUri != null -> arrayOf(singleUri)
+                else -> null
+            }
+            callback.onReceiveValue(results)
+        } else {
+            callback.onReceiveValue(null)
+        }
+    }
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -81,7 +109,41 @@ class MainActivity : AppCompatActivity() {
             settings.allowFileAccess = true
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView?,
+                    callback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    filePathCallback?.onReceiveValue(null)
+                    filePathCallback = callback
+
+                    val acceptTypes = fileChooserParams?.acceptTypes
+                        ?.filter { it.isNotBlank() }
+                        ?.toTypedArray()
+
+                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = if (!acceptTypes.isNullOrEmpty() && acceptTypes.size == 1) {
+                            acceptTypes[0]
+                        } else {
+                            "image/*"
+                        }
+                        if (!acceptTypes.isNullOrEmpty() && acceptTypes.size > 1) {
+                            putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes)
+                        }
+                    }
+
+                    return try {
+                        fileChooserLauncher.launch(Intent.createChooser(intent, "Pilih Logo Gedung"))
+                        true
+                    } catch (e: Exception) {
+                        filePathCallback = null
+                        showToast("Gagal membuka pemilih file: ${e.message}")
+                        false
+                    }
+                }
+            }
             addJavascriptInterface(PrinterBridge(), "AndroidPrinter")
             loadUrl("file:///android_asset/index.html")
         }
@@ -90,6 +152,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestRuntimePermissions() {
         val perms = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.READ_MEDIA_IMAGES)
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
                 perms.add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -221,7 +288,10 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun printBluetoothBase64(deviceNameFilter: String?, base64Data: String): Boolean {
             val bytes = Base64.decode(base64Data, Base64.DEFAULT)
-            return sendBytesToBluetooth(deviceNameFilter, bytes)
+            Thread {
+                sendBytesToBluetooth(deviceNameFilter, bytes)
+            }.start()
+            return true
         }
 
         @JavascriptInterface
@@ -243,9 +313,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        filePathCallback?.onReceiveValue(null)
+        filePathCallback = null
         unregisterReceiver(usbReceiver)
         super.onDestroy()
     }
 }
-
-
