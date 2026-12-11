@@ -382,9 +382,9 @@
 
   <script src="tariff.js"></script>
   <script src="printer.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" onerror="window.__fbScriptErr='firebase-app-compat.js gagal dimuat'"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" onerror="window.__fbScriptErr='firebase-auth-compat.js gagal dimuat'"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" onerror="window.__fbScriptErr='firebase-firestore-compat.js gagal dimuat'"></script>
   <script>
     window.__daftarBoundByModule = true;
 
@@ -396,29 +396,33 @@
       if (regForm) regForm.classList.toggle("hidden", isLogin);
     }
 
-    var __fbReady = false;
     var __fbAuth = null;
     var __fbDb = null;
 
-    try {
-      if (window.firebase && !window.firebase.apps.length) {
-        window.firebase.initializeApp({
-          apiKey: "AIzaSyANLaEyps9YAAIy5XpUelkTGvoWs7obH4Q",
-          authDomain: "e-parkir-pos.firebaseapp.com",
-          projectId: "e-parkir-pos",
-          storageBucket: "e-parkir-pos.firebasestorage.app",
-          messagingSenderId: "149629317600",
-          appId: "1:149629317600:web:98c16c9bc64e08396fbb85"
-        });
-      }
-      if (window.firebase) {
+    function ensureFirebaseCompat() {
+      if (__fbAuth && __fbDb) return true;
+      if (!window.firebase) return false;
+      try {
+        if (!window.firebase.apps.length) {
+          window.firebase.initializeApp({
+            apiKey: "AIzaSyANLaEyps9YAAIy5XpUelkTGvoWs7obH4Q",
+            authDomain: "e-parkir-pos.firebaseapp.com",
+            projectId: "e-parkir-pos",
+            storageBucket: "e-parkir-pos.firebasestorage.app",
+            messagingSenderId: "149629317600",
+            appId: "1:149629317600:web:98c16c9bc64e08396fbb85"
+          });
+        }
         __fbAuth = window.firebase.auth();
         __fbDb = window.firebase.firestore();
-        __fbReady = true;
+        return Boolean(__fbAuth && __fbDb);
+      } catch (e) {
+        window.__fbScriptErr = (e && e.message) ? e.message : String(e);
+        return false;
       }
-    } catch (e) {
-      alert("Gagal inisialisasi Firebase: " + (e && e.message ? e.message : e));
     }
+
+    ensureFirebaseCompat();
 
     document.addEventListener("DOMContentLoaded", function () {
       switchAuthTab("login");
@@ -441,8 +445,8 @@
             alert("Password minimal 6 karakter.");
             return;
           }
-          if (!__fbReady || !__fbAuth || !__fbDb) {
-            alert("Firebase SDK belum termuat di WebView. Periksa koneksi internet HP.");
+          if (!ensureFirebaseCompat()) {
+            alert("Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong (cek internet/WebView)"));
             return;
           }
 
@@ -488,8 +492,8 @@
           var email = (document.getElementById("login-email") && document.getElementById("login-email").value || "").trim();
           var password = (document.getElementById("login-password") && document.getElementById("login-password").value || "");
 
-          if (!__fbReady || !__fbAuth || !__fbDb) {
-            alert("Firebase SDK belum termuat di WebView. Periksa koneksi internet HP.");
+          if (!ensureFirebaseCompat()) {
+            alert("Firebase SDK belum termuat di WebView.\nDetail: " + (window.__fbScriptErr || "window.firebase kosong (cek internet/WebView)"));
             return;
           }
 
