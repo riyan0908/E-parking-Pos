@@ -23,6 +23,152 @@
     );
   }
 
+  function buildHmsOptionsHtml(maxVal, selectedVal) {
+    var sel = Math.max(0, Math.min(maxVal, Number(selectedVal) || 0));
+    var html = "";
+    for (var i = 0; i <= maxVal; i++) {
+      var valStr = pad2(i);
+      html += '<option value="' + valStr + '"' + (i === sel ? " selected" : "") + ">" + valStr + "</option>";
+    }
+    return html;
+  }
+
+  function syncSelectsFromInputValue(dtStr, hEl, mEl, sEl) {
+    var d = dtStr ? new Date(dtStr) : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    if (hEl) hEl.value = pad2(d.getHours());
+    if (mEl) mEl.value = pad2(d.getMinutes());
+    if (sEl) sEl.value = pad2(d.getSeconds());
+  }
+
+  function ensureHmsSelectors(dtInputEl, prefixId, onChangeCallback) {
+    if (!dtInputEl || !dtInputEl.parentNode) return null;
+    dtInputEl.setAttribute("step", "1");
+
+    var wrapId = prefixId + "_hmsWrap";
+    var wrap = document.getElementById(wrapId);
+    var hSelId = prefixId + "_hh";
+    var mSelId = prefixId + "_mm";
+    var sSelId = prefixId + "_ss";
+
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = wrapId;
+      wrap.style.cssText = "display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap;";
+      wrap.innerHTML =
+        '<span class="muted-xs" style="min-width:62px;">Jam:Mnt:Dtk</span>' +
+        '<select id="' + hSelId + '" class="input mono" style="width:74px;padding:6px 8px;">' + buildHmsOptionsHtml(23, 0) + "</select>" +
+        '<span class="mono bold-md">:</span>' +
+        '<select id="' + mSelId + '" class="input mono" style="width:74px;padding:6px 8px;">' + buildHmsOptionsHtml(59, 0) + "</select>" +
+        '<span class="mono bold-md">:</span>' +
+        '<select id="' + sSelId + '" class="input mono" style="width:74px;padding:6px 8px;">' + buildHmsOptionsHtml(59, 0) + "</select>";
+
+      dtInputEl.insertAdjacentElement("afterend", wrap);
+
+      var hEl = document.getElementById(hSelId);
+      var mEl = document.getElementById(mSelId);
+      var sEl = document.getElementById(sSelId);
+
+      var syncFromSelects = function () {
+        var cur = dtInputEl.value || "";
+        var datePart = cur.indexOf("T") !== -1 ? cur.split("T")[0] : "";
+        if (!datePart) {
+          var now = new Date();
+          datePart = now.getFullYear() + "-" + pad2(now.getMonth() + 1) + "-" + pad2(now.getDate());
+        }
+        var hh = (hEl && hEl.value) || "00";
+        var mm = (mEl && mEl.value) || "00";
+        var ss = (sEl && sEl.value) || "00";
+        dtInputEl.value = datePart + "T" + hh + ":" + mm + ":" + ss;
+        if (typeof onChangeCallback === "function") {
+          onChangeCallback();
+        }
+      };
+
+      dtInputEl.addEventListener("change", function () {
+        syncSelectsFromInputValue(dtInputEl.value, hEl, mEl, sEl);
+        if (typeof onChangeCallback === "function") {
+          onChangeCallback();
+        }
+      });
+
+      if (hEl) hEl.addEventListener("change", syncFromSelects);
+      if (mEl) mEl.addEventListener("change", syncFromSelects);
+      if (sEl) sEl.addEventListener("change", syncFromSelects);
+    }
+
+    return {
+      hEl: document.getElementById(hSelId),
+      mEl: document.getElementById(mSelId),
+      sEl: document.getElementById(sSelId)
+    };
+  }
+
+  function setPickerTimestamp(dtInputEl, prefixId, ts, onChangeCallback) {
+    if (!dtInputEl) return;
+    var parts = ensureHmsSelectors(dtInputEl, prefixId, onChangeCallback);
+    var d = new Date(Number(ts) || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
+
+    var hh = pad2(d.getHours());
+    var mm = pad2(d.getMinutes());
+    var ss = pad2(d.getSeconds());
+
+    dtInputEl.value =
+      d.getFullYear() +
+      "-" +
+      pad2(d.getMonth() + 1) +
+      "-" +
+      pad2(d.getDate()) +
+      "T" +
+      hh +
+      ":" +
+      mm +
+      ":" +
+      ss;
+
+    if (parts) {
+      if (parts.hEl) parts.hEl.value = hh;
+      if (parts.mEl) parts.mEl.value = mm;
+      if (parts.sEl) parts.sEl.value = ss;
+    }
+  }
+
+  function getPickerTimestamp(dtInputEl, prefixId, fallbackTs) {
+    var fallback = Number(fallbackTs) || Date.now();
+    if (!dtInputEl) return fallback;
+
+    var rawVal = dtInputEl.value || "";
+    var datePart = rawVal.indexOf("T") !== -1 ? rawVal.split("T")[0] : "";
+    var hEl = document.getElementById(prefixId + "_hh");
+    var mEl = document.getElementById(prefixId + "_mm");
+    var sEl = document.getElementById(prefixId + "_ss");
+
+    if (datePart) {
+      var dParts = datePart.split("-");
+      if (dParts.length === 3) {
+        var year = Number(dParts[0]);
+        var month = Number(dParts[1]) - 1;
+        var day = Number(dParts[2]);
+        var hour = hEl ? Number(hEl.value) : 0;
+        var minute = mEl ? Number(mEl.value) : 0;
+        var second = sEl ? Number(sEl.value) : 0;
+
+        var constructed = new Date(year, month, day, hour, minute, second, 0);
+        if (!isNaN(constructed.getTime())) {
+          return constructed.getTime();
+        }
+      }
+    }
+
+    if (rawVal) {
+      var parsed = new Date(rawVal).getTime();
+      if (!isNaN(parsed)) return parsed;
+    }
+
+    return fallback;
+  }
+
   function showMasukAlert(title, message, codeText) {
     if (typeof window.posAlert === "function") {
       var opts = {
@@ -210,6 +356,7 @@
           '<button type="button" onclick="saveMasukEditPanel()" class="btn btn-primary btn-sm">Simpan Perubahan</button>' +
         '</div>';
       viewMasuk.appendChild(editPanel);
+      ensureHmsSelectors(document.getElementById("masukEditEntryDt"), "masukEditEntryDt");
     }
 
     if (!document.getElementById("masukActiveTicketList")) {
@@ -302,14 +449,14 @@
     var entryEl = document.getElementById("masukEditEntryDt");
     var noteEl = document.getElementById("masukEditNote");
 
-    if (entryEl && !entryEl.getAttribute("step")) {
-      entryEl.setAttribute("step", "1");
-    }
-
+    var entryTs = Number(ticket.entryAt || ticket.entryMs || Date.now());
     if (codeEl) codeEl.textContent = ticket.code || ticket.id;
     if (plateEl) plateEl.value = ticket.plate || "";
     if (typeEl) typeEl.value = String(ticket.vehicleType || ticket.type || "MOBIL").toUpperCase();
-    if (entryEl) entryEl.value = toMasukDatetimeLocal(ticket.entryAt || ticket.entryMs || Date.now());
+    if (entryEl) {
+      entryEl.value = toMasukDatetimeLocal(entryTs);
+      setPickerTimestamp(entryEl, "masukEditEntryDt", entryTs);
+    }
     if (noteEl) noteEl.value = ticket.note || "";
 
     panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -324,7 +471,7 @@
     }
 
     var vehicleType = (document.getElementById("masukEditType")?.value || "MOBIL").toUpperCase();
-    var entryVal = document.getElementById("masukEditEntryDt")?.value;
+    var entryEl = document.getElementById("masukEditEntryDt");
     var note = (document.getElementById("masukEditNote")?.value || "").trim();
 
     var store = typeof window.getPosStore === "function" ? window.getPosStore() : null;
@@ -341,8 +488,8 @@
       return;
     }
 
-    var parsedEntry = entryVal ? new Date(entryVal).getTime() : (store.activeTickets[idx].entryAt || Date.now());
-    var safeEntry = Number.isNaN(parsedEntry) ? (store.activeTickets[idx].entryAt || Date.now()) : parsedEntry;
+    var prevEntry = Number(store.activeTickets[idx].entryAt || store.activeTickets[idx].entryMs || Date.now());
+    var safeEntry = getPickerTimestamp(entryEl, "masukEditEntryDt", prevEntry);
     var memberFlag = isMemberPlate(plate, store.settings?.members || "");
 
     store.activeTickets[idx] = Object.assign({}, store.activeTickets[idx], {
@@ -451,7 +598,11 @@
   window.toggleEntryTimeInput = function toggleEntryTimeInput() {
     var mode = document.getElementById("inTimeMode")?.value || "auto";
     var box = document.getElementById("inManualBox");
+    var manualEl = document.getElementById("inManualDt");
     if (box) box.classList.toggle("hidden", mode !== "manual");
+    if (mode === "manual" && manualEl) {
+      setPickerTimestamp(manualEl, "inManualDt", Date.now());
+    }
   };
 
   window.handleTicketIn = function handleTicketIn() {
@@ -463,7 +614,8 @@
 
     var vehicleType = document.getElementById("inType")?.value || "MOBIL";
     var mode = document.getElementById("inTimeMode")?.value || "auto";
-    var manualDt = document.getElementById("inManualDt")?.value || "";
+    var manualEl = document.getElementById("inManualDt");
+    var manualDt = manualEl?.value || "";
     var note = (document.getElementById("inNote")?.value || "").trim();
 
     if (mode === "manual" && !manualDt) {
@@ -471,7 +623,9 @@
       return;
     }
 
-    var entryAt = mode === "manual" && manualDt ? new Date(manualDt).getTime() : Date.now();
+    var entryAt = mode === "manual"
+      ? getPickerTimestamp(manualEl, "inManualDt", Date.now())
+      : Date.now();
     if (!entryAt || Number.isNaN(entryAt)) entryAt = Date.now();
 
     var store = typeof window.getPosStore === "function"
@@ -514,11 +668,13 @@
     var plateEl = document.getElementById("inPlate");
     var noteEl = document.getElementById("inNote");
     var modeEl = document.getElementById("inTimeMode");
-    var manualEl = document.getElementById("inManualDt");
     if (plateEl) plateEl.value = "";
     if (noteEl) noteEl.value = "";
     if (modeEl) modeEl.value = "auto";
-    if (manualEl) manualEl.value = "";
+    if (manualEl) {
+      manualEl.value = "";
+      setPickerTimestamp(manualEl, "inManualDt", Date.now());
+    }
     window.toggleEntryTimeInput();
 
     if (typeof window.refreshAllPosTabs === "function") {
@@ -535,10 +691,7 @@
     if (typeSel && typeSel.options.length === 0) {
       typeSel.innerHTML = '<option value="MOTOR">Motor</option><option value="MOBIL">Mobil</option>';
     }
-    var inManualEl = document.getElementById("inManualDt");
-    if (inManualEl && !inManualEl.getAttribute("step")) {
-      inManualEl.setAttribute("step", "1");
-    }
+    ensureHmsSelectors(document.getElementById("inManualDt"), "inManualDt");
     window.toggleEntryTimeInput();
     renderMasukActiveList();
   };
@@ -546,10 +699,6 @@
   window.initTabMasuk = function initTabMasuk() {
     if (window.__tabMasukBound) return;
     window.__tabMasukBound = true;
-    var inManualEl = document.getElementById("inManualDt");
-    if (inManualEl && !inManualEl.getAttribute("step")) {
-      inManualEl.setAttribute("step", "1");
-    }
     window.renderTabMasuk();
   };
 })();
