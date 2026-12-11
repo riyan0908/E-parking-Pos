@@ -11,12 +11,13 @@ import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), PosEventListener {
 
     private lateinit var webView: WebView
     private lateinit var printerManager: PrinterManager
@@ -67,9 +68,53 @@ class MainActivity : AppCompatActivity() {
                 onCallbackAssigned = { cb -> filePathCallback = cb }
             )
             addJavascriptInterface(PrinterBridge(printerManager), "AndroidPrinter")
+            addJavascriptInterface(PosListenerBridge(this@MainActivity), "AndroidPos")
             loadUrl("file:///android_asset/index.html")
         }
         setContentView(webView)
+
+        setupBackNavigation()
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!::webView.isInitialized) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    return
+                }
+                webView.evaluateJavascript(
+                    """
+                    (function() {
+                      var preview = document.getElementById('previewModal');
+                      if (preview && !preview.classList.contains('hidden')) {
+                        if (typeof window.closePreviewModal === 'function') window.closePreviewModal();
+                        else preview.classList.add('hidden');
+                        return 'MODAL_CLOSED';
+                      }
+                      var dialog = document.getElementById('posDialogModal');
+                      if (dialog && !dialog.classList.contains('hidden')) {
+                        if (typeof window.closePosDialog === 'function') window.closePosDialog();
+                        else dialog.classList.add('hidden');
+                        return 'DIALOG_CLOSED';
+                      }
+                      return 'NONE';
+                    })();
+                    """.trimIndent()
+                ) { result ->
+                    val handledInUi = result?.contains("MODAL_CLOSED") == true || result?.contains("DIALOG_CLOSED") == true
+                    if (handledInUi) return@evaluateJavascript
+
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
     }
 
     private fun requestRuntimePermissions() {
@@ -94,6 +139,18 @@ class MainActivity : AppCompatActivity() {
         if (perms.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, perms.toTypedArray(), 101)
         }
+    }
+
+    override fun onAuthStateChanged(isLoggedIn: Boolean, roleOrLabel: String) {
+        // Hook siap dipakai bila ingin menyesuaikan behavior native saat login/logout
+    }
+
+    override fun onViewChanged(viewName: String) {
+        // Hook siap dipakai bila ingin memantau perpindahan tab (masuk/keluar/rekap/pengaturan)
+    }
+
+    override fun onPrinterStatusChanged(statusText: String) {
+        // Hook siap dipakai bila ingin memantau perubahan status printer
     }
 
     override fun onDestroy() {
