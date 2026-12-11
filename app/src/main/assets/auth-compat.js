@@ -1,9 +1,22 @@
 window.__daftarBoundByModule = true;
 
 function switchAuthTab(tabName) {
-  var isLogin = tabName !== "register";
+  var isLogin = tabName !== "register" && tabName !== "forgot";
+  var isRegister = tabName === "register";
+  var isForgot = tabName === "forgot";
+
   document.getElementById("login-form")?.classList.toggle("hidden", !isLogin);
-  document.getElementById("register-form")?.classList.toggle("hidden", isLogin);
+  document.getElementById("register-form")?.classList.toggle("hidden", !isRegister);
+  document.getElementById("forgot-password-form")?.classList.toggle("hidden", !isForgot);
+
+  if (isForgot) {
+    var loginEmail = String(document.getElementById("login-email")?.value || "").trim().toLowerCase();
+    var forgotInput = document.getElementById("forgot-email");
+    if (forgotInput && loginEmail && !String(forgotInput.value || "").trim()) {
+      forgotInput.value = loginEmail;
+    }
+    try { forgotInput?.focus(); } catch (_) {}
+  }
 }
 
 var __fbAuth = null;
@@ -54,23 +67,19 @@ function ensureFirebaseCompat() {
   }
 }
 
-async function triggerForgotPasswordFlow(btnEl) {
-  var targetBtn =
-    btnEl ||
-    document.getElementById("btn-forgot-password-compat") ||
-    document.getElementById("btn-forgot-password");
-
-  var emailInput =
+async function submitForgotPasswordReset(btnEl) {
+  var forgotInput =
+    document.getElementById("forgot-email") ||
     document.getElementById("login-email") ||
     document.querySelector('#login-form input[type="email"]');
-  var email = String(emailInput?.value || "").trim().toLowerCase();
+  var email = String(forgotInput?.value || "").trim().toLowerCase();
 
   if (!email) {
     notifyAuthInfo(
       "Email Wajib Diisi",
-      "Masukkan alamat email akun terlebih dahulu sebelum menekan Lupa Password."
+      "Masukkan alamat email akun terlebih dahulu sebelum mengirim tautan reset password."
     );
-    try { emailInput?.focus(); } catch (_) {}
+    try { forgotInput?.focus(); } catch (_) {}
     return;
   }
 
@@ -83,14 +92,14 @@ async function triggerForgotPasswordFlow(btnEl) {
     return;
   }
 
-  if (targetBtn) targetBtn.disabled = true;
+  if (btnEl) btnEl.disabled = true;
   try {
     await __fbAuth.sendPasswordResetEmail(email);
     notifyAuthInfo(
       "Email Reset Terkirim",
       "Tautan reset password telah dikirim ke " +
         email +
-        ". Silakan cek kotak masuk atau folder Spam."
+        ". Cek kotak masuk atau folder Spam. Jika belum masuk, Anda bisa menekan tombol kirim ulang di halaman ini."
     );
   } catch (err) {
     notifyAuthInfo(
@@ -99,11 +108,13 @@ async function triggerForgotPasswordFlow(btnEl) {
         (err && err.message ? err.message : String(err))
     );
   } finally {
-    if (targetBtn) targetBtn.disabled = false;
+    if (btnEl) btnEl.disabled = false;
   }
 }
 
-window.handleForgotPasswordClick = triggerForgotPasswordFlow;
+window.handleForgotPasswordClick = function () {
+  switchAuthTab("forgot");
+};
 
 function ensureForgotPasswordCompatButton() {
   var loginForm = document.getElementById("login-form");
@@ -146,7 +157,7 @@ function ensureForgotPasswordCompatButton() {
 
     ev.preventDefault();
     ev.stopPropagation();
-    triggerForgotPasswordFlow(target);
+    switchAuthTab("forgot");
   });
 }
 
@@ -156,6 +167,13 @@ ensureForgotPasswordCompatButton();
 document.addEventListener("DOMContentLoaded", function () {
   switchAuthTab("login");
   ensureForgotPasswordCompatButton();
+
+  var forgotForm = document.getElementById("forgot-password-form");
+  forgotForm?.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var resetBtn = document.getElementById("btn-send-reset-link") || forgotForm.querySelector('button[type="submit"]');
+    await submitForgotPasswordReset(resetBtn);
+  });
 
   var regForm = document.getElementById("register-form");
   regForm?.addEventListener("submit", async function (e) {
