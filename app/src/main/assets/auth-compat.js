@@ -11,18 +11,24 @@ var __fbDb = null;
 var __unsubscribeMembers = null;
 
 function notifyAuthInfo(title, message, asToast) {
+  var safeTitle = String(title || "E-Parkir POS");
+  var safeMsg = String(message || "");
   if (asToast && typeof window.posToast === "function") {
-    window.posToast(String(message || ""));
-    return;
+    try {
+      window.posToast(safeMsg);
+      return;
+    } catch (_) {}
   }
   if (typeof window.posAlert === "function") {
-    window.posAlert({
-      title: title || "E-Parkir POS",
-      message: String(message || "")
-    });
-    return;
+    try {
+      window.posAlert({
+        title: safeTitle,
+        message: safeMsg
+      });
+      return;
+    } catch (_) {}
   }
-  alert(String(message || ""));
+  alert(safeTitle + "\n\n" + safeMsg);
 }
 
 function ensureFirebaseCompat() {
@@ -49,17 +55,22 @@ function ensureFirebaseCompat() {
 }
 
 async function triggerForgotPasswordFlow(btnEl) {
+  var targetBtn =
+    btnEl ||
+    document.getElementById("btn-forgot-password-compat") ||
+    document.getElementById("btn-forgot-password");
+
   var emailInput =
     document.getElementById("login-email") ||
     document.querySelector('#login-form input[type="email"]');
-  var email = String(emailInput?.value || "").trim();
+  var email = String(emailInput?.value || "").trim().toLowerCase();
 
   if (!email) {
     notifyAuthInfo(
       "Email Wajib Diisi",
       "Masukkan alamat email akun terlebih dahulu sebelum menekan Lupa Password."
     );
-    emailInput?.focus();
+    try { emailInput?.focus(); } catch (_) {}
     return;
   }
 
@@ -72,7 +83,7 @@ async function triggerForgotPasswordFlow(btnEl) {
     return;
   }
 
-  if (btnEl) btnEl.disabled = true;
+  if (targetBtn) targetBtn.disabled = true;
   try {
     await __fbAuth.sendPasswordResetEmail(email);
     notifyAuthInfo(
@@ -88,9 +99,11 @@ async function triggerForgotPasswordFlow(btnEl) {
         (err && err.message ? err.message : String(err))
     );
   } finally {
-    if (btnEl) btnEl.disabled = false;
+    if (targetBtn) targetBtn.disabled = false;
   }
 }
+
+window.handleForgotPasswordClick = triggerForgotPasswordFlow;
 
 function ensureForgotPasswordCompatButton() {
   var loginForm = document.getElementById("login-form");
@@ -117,7 +130,7 @@ function ensureForgotPasswordCompatButton() {
     btn.disabled = false;
     btn.style.pointerEvents = "auto";
     btn.style.position = "relative";
-    btn.style.zIndex = "10";
+    btn.style.zIndex = "20";
     btn.style.touchAction = "manipulation";
   }
 
@@ -148,7 +161,7 @@ document.addEventListener("DOMContentLoaded", function () {
   regForm?.addEventListener("submit", async function (e) {
     e.preventDefault();
     var name = (document.getElementById("reg-name")?.value || "").trim();
-    var email = (document.getElementById("reg-email")?.value || "").trim();
+    var email = (document.getElementById("reg-email")?.value || "").trim().toLowerCase();
     var password = document.getElementById("reg-password")?.value || "";
     var plate = (document.getElementById("reg-plate")?.value || "")
       .replace(/\s+/g, " ")
@@ -177,7 +190,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var uid = cred.user.uid;
       await __fbDb.collection("users").doc(uid).set({
         uid: uid,
-        email: email.toLowerCase(),
+        email: email,
         name: name,
         plateNumber: plate,
         phone: phone,
@@ -208,7 +221,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var loginForm = document.getElementById("login-form");
   loginForm?.addEventListener("submit", async function (e) {
     e.preventDefault();
-    var email = (document.getElementById("login-email")?.value || "").trim();
+    var email = (document.getElementById("login-email")?.value || "").trim().toLowerCase();
     var password = document.getElementById("login-password")?.value || "";
     if (!email || !password) {
       return notifyAuthInfo("Login Gagal", "Email dan password wajib diisi.");
