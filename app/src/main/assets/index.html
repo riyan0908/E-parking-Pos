@@ -382,7 +382,12 @@
 
   <script src="tariff.js"></script>
   <script src="printer.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script>
+    window.__daftarBoundByModule = true;
+
     function switchAuthTab(tabName) {
       var isLogin = tabName !== "register";
       var loginForm = document.getElementById("login-form");
@@ -391,32 +396,184 @@
       if (regForm) regForm.classList.toggle("hidden", isLogin);
     }
 
-    window.addEventListener("error", function (e) {
-      var msg = document.getElementById("auth-status-msg");
-      if (msg) msg.textContent = "Error JS: " + (e.message || e.filename || "Gagal memuat skrip");
-    });
+    var __fbReady = false;
+    var __fbAuth = null;
+    var __fbDb = null;
 
-    window.addEventListener("unhandledrejection", function (e) {
-      var msg = document.getElementById("auth-status-msg");
-      if (msg) msg.textContent = "Error Async: " + (e.reason && e.reason.message ? e.reason.message : e.reason);
-    });
+    try {
+      if (window.firebase && !window.firebase.apps.length) {
+        window.firebase.initializeApp({
+          apiKey: "AIzaSyANLaEyps9YAAIy5XpUelkTGvoWs7obH4Q",
+          authDomain: "e-parkir-pos.firebaseapp.com",
+          projectId: "e-parkir-pos",
+          storageBucket: "e-parkir-pos.firebasestorage.app",
+          messagingSenderId: "149629317600",
+          appId: "1:149629317600:web:98c16c9bc64e08396fbb85"
+        });
+      }
+      if (window.firebase) {
+        __fbAuth = window.firebase.auth();
+        __fbDb = window.firebase.firestore();
+        __fbReady = true;
+      }
+    } catch (e) {
+      alert("Gagal inisialisasi Firebase: " + (e && e.message ? e.message : e));
+    }
 
     document.addEventListener("DOMContentLoaded", function () {
-      var form = document.getElementById("register-form");
-      if (!form) return;
+      switchAuthTab("login");
 
-      form.addEventListener("submit", function (e) {
-        if (window.__daftarBoundByModule) return;
-        e.preventDefault();
-        var statusEl = document.getElementById("auth-status-msg");
-        var msg = "Modul daftar.js belum aktif di WebView.";
-        if (statusEl && statusEl.textContent) {
-          msg += "\nDetail: " + statusEl.textContent;
-        }
-        alert(msg);
-      });
+      var regForm = document.getElementById("register-form");
+      if (regForm) {
+        regForm.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          var name = (document.getElementById("reg-name") && document.getElementById("reg-name").value || "").trim();
+          var email = (document.getElementById("reg-email") && document.getElementById("reg-email").value || "").trim();
+          var password = (document.getElementById("reg-password") && document.getElementById("reg-password").value || "");
+          var plate = (document.getElementById("reg-plate") && document.getElementById("reg-plate").value || "").trim().toUpperCase();
+          var phone = (document.getElementById("reg-phone") && document.getElementById("reg-phone").value || "").trim();
+
+          if (!name || !email) {
+            alert("Nama lengkap dan email wajib diisi.");
+            return;
+          }
+          if (password.length < 6) {
+            alert("Password minimal 6 karakter.");
+            return;
+          }
+          if (!__fbReady || !__fbAuth || !__fbDb) {
+            alert("Firebase SDK belum termuat di WebView. Periksa koneksi internet HP.");
+            return;
+          }
+
+          var btn = regForm.querySelector('button[type="submit"]');
+          if (btn) btn.disabled = true;
+
+          try {
+            var cred = await __fbAuth.createUserWithEmailAndPassword(email, password);
+            var uid = cred.user.uid;
+            await __fbDb.collection("users").doc(uid).set({
+              uid: uid,
+              email: email.toLowerCase(),
+              name: name,
+              plateNumber: plate,
+              phone: phone,
+              role: "member",
+              status: "pending",
+              createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+              updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+            });
+            await __fbAuth.signOut();
+            regForm.reset();
+            switchAuthTab("login");
+            var msgEl = document.getElementById("auth-status-msg");
+            var sukses = "Pendaftaran berhasil! Silakan tunggu persetujuan admin sebelum login.";
+            if (msgEl) msgEl.textContent = sukses;
+            alert(sukses);
+          } catch (err) {
+            var gagal = "Pendaftaran gagal: " + (err && err.message ? err.message : String(err));
+            var msgEl2 = document.getElementById("auth-status-msg");
+            if (msgEl2) msgEl2.textContent = gagal;
+            alert(gagal);
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+      }
+
+      var loginForm = document.getElementById("login-form");
+      if (loginForm) {
+        loginForm.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          var email = (document.getElementById("login-email") && document.getElementById("login-email").value || "").trim();
+          var password = (document.getElementById("login-password") && document.getElementById("login-password").value || "");
+
+          if (!__fbReady || !__fbAuth || !__fbDb) {
+            alert("Firebase SDK belum termuat di WebView. Periksa koneksi internet HP.");
+            return;
+          }
+
+          var btn = loginForm.querySelector('button[type="submit"]');
+          if (btn) btn.disabled = true;
+
+          try {
+            var cred = await __fbAuth.signInWithEmailAndPassword(email, password);
+            var docSnap = await __fbDb.collection("users").doc(cred.user.uid).get();
+            var profile = docSnap.exists ? docSnap.data() : { email: cred.user.email, name: cred.user.email, role: "member", status: "pending" };
+
+            if (profile.role !== "admin" && profile.status !== "active") {
+              await __fbAuth.signOut();
+              alert('Akun berstatus "' + (profile.status || "pending") + '". Hubungi admin untuk mengaktifkan.');
+              return;
+            }
+
+            document.getElementById("auth-view").classList.add("hidden");
+            document.getElementById("app-view").classList.remove("hidden");
+            var badge = document.getElementById("user-info-badge");
+            if (badge) {
+              badge.textContent = (profile.name || profile.email) + " • " + String(profile.role || "member").toUpperCase();
+            }
+
+            if (typeof initPosOnce === "function") initPosOnce();
+            if (profile.role === "admin") {
+              var adminSec = document.getElementById("admin-panel");
+              if (adminSec) adminSec.classList.remove("hidden");
+              __fbDb.collection("users").orderBy("createdAt", "desc").onSnapshot(function (snap) {
+                var listEl = document.getElementById("members-list");
+                if (!listEl) return;
+                var rows = [];
+                snap.forEach(function (d) {
+                  var m = d.data();
+                  var uid = m.uid || d.id;
+                  rows.push(
+                    '<div class="ticket-row" style="margin-bottom:8px;">' +
+                      '<div>' +
+                        '<div class="bold-md">' + (m.name || "-") + ' <span class="badge">' + (m.role || "member") + '</span></div>' +
+                        '<div class="muted-xs mono">' + (m.email || "-") + ' • Plat: ' + (m.plateNumber || "-") + ' • Status: <b>' + (m.status || "pending") + '</b></div>' +
+                      '</div>' +
+                      (m.role === "admin" ? '' :
+                        '<div class="row-gap">' +
+                          '<button type="button" onclick="updateMemberStatusCompat(\'' + uid + '\', \'active\')" class="btn btn-primary btn-sm">Aktifkan</button>' +
+                          '<button type="button" onclick="updateMemberStatusCompat(\'' + uid + '\', \'suspended\')" class="btn btn-danger btn-sm">Suspend</button>' +
+                        '</div>') +
+                    '</div>'
+                  );
+                });
+                listEl.innerHTML = rows.length ? rows.join("") : '<div class="muted-xs">Belum ada anggota terdaftar.</div>';
+              });
+            }
+          } catch (err) {
+            alert("Login gagal: " + (err && err.message ? err.message : String(err)));
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+      }
+
+      var logoutBtn = document.getElementById("logout-btn");
+      if (logoutBtn) {
+        logoutBtn.addEventListener("click", async function () {
+          try {
+            if (__fbAuth) await __fbAuth.signOut();
+          } catch (_) {}
+          document.getElementById("app-view").classList.add("hidden");
+          document.getElementById("auth-view").classList.remove("hidden");
+          switchAuthTab("login");
+        });
+      }
     });
+
+    window.updateMemberStatusCompat = async function (uid, nextStatus) {
+      try {
+        if (!__fbDb) return;
+        await __fbDb.collection("users").doc(uid).update({
+          status: nextStatus,
+          updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+        });
+      } catch (err) {
+        alert("Gagal memperbarui status: " + (err && err.message ? err.message : err));
+      }
+    };
   </script>
-  <script type="module" src="./app.js"></script>
 </body>
 </html>
